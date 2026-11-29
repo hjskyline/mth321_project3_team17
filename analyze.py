@@ -10,6 +10,8 @@ DEST = Path(__file__).resolve().parent / "results"
 
 
 def infer_type(value: str):
+    if value in ("True", "False"):
+        return value == "True"
     if value.isdecimal():
         return int(value)
     try:
