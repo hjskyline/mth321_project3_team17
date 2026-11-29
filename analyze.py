@@ -1,5 +1,6 @@
 """Generate CSV evidence."""
 
+import argparse
 import csv
 from pathlib import Path
 import tempfile
@@ -33,25 +34,37 @@ def write_table(path, rows):
         writer.writerows(rows)
 
 
-def main():
+ANALYSIS_SPEC = {
+    "convergence": studies.convergence,
+    "stability": studies.stability,
+    "startup": studies.startup,
+    ("cost_trials", "matched_cost"): studies.cost,
+    "transfer": txfer.transfer,
+    ("pulse_profiles", "pulse_errors"): txfer.pulse,
+    "positivity": txfer.positivity,
+    "controller_cost": txfer.controller_cost,
+}
+
+
+def main(substr=None):
     DEST.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=DEST) as tmp:
         tmp = Path(tmp)
-        for name, rows in {
-            "convergence": studies.convergence(),
-            "stability": studies.stability(),
-            "startup": studies.startup(),
-            ("cost_trials", "matched_cost"): studies.cost(),
-            "transfer": txfer.transfer(),
-            ("pulse_profiles", "pulse_errors"): txfer.pulse(),
-            "positivity": txfer.positivity(),
-            "controller_cost": txfer.controller_cost(),
-        }.items():
-            if isinstance(name, str):
-                write_table(tmp / f"{name}.csv", rows)
+        for k, analyzer in ANALYSIS_SPEC.items():
+            if substr is not None:
+                if (isinstance(k, str) and substr not in k) or (
+                    isinstance(k, tuple) and not any(substr in n for n in k)
+                ):
+                    continue
+            print("running", k, "study...")
+            data = analyzer()
+
+            if isinstance(k, str):
+                name = k
+                write_table(tmp / f"{name}.csv", data)
             else:
-                for n, r in zip(name, rows):
-                    write_table(tmp / f"{n}.csv", r)
+                for name, rows in zip(k, data):
+                    write_table(tmp / f"{name}.csv", rows)
 
         for path in tmp.iterdir():
             path.replace(DEST / path.name)
@@ -60,4 +73,20 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        prog="analyzer", description="runs some PDE analysis"
+    )
+
+    parser.add_argument("-s", "--substr", help="filters on substrings")
+    parser.add_argument(
+        "-l", "--list", help="lists analyses available and exits", action="store_true"
+    )
+
+    args = parser.parse_args()
+
+    print(args)
+    if args.list:
+        print("\n".join(str(k) for k in ANALYSIS_SPEC.keys()))
+        exit(0)
+
+    main(args.substr)
