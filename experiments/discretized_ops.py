@@ -35,7 +35,7 @@ def cell_width(dim: Dimension):
     return (dim.high - dim.low) / dim.num_divs
 
 
-def lapl_1d_component(dim: Dimension):
+def lapl_1d_component(dim: Dimension, conv_param=-1.0):
     interior_size = dim.num_divs - 1
     full_size = dim_size(dim)
     h = cell_width(dim)
@@ -46,7 +46,7 @@ def lapl_1d_component(dim: Dimension):
                 [
                     sparse.csr_array(
                         (
-                            [-2.0 * (1.0 + h * dim.low_robin), 2.0],
+                            [2.0 * (conv_param - h * dim.low_robin), 2.0],
                             [0, 1],
                             [0, 2],
                         ),
@@ -61,7 +61,7 @@ def lapl_1d_component(dim: Dimension):
             [
                 [
                     sparse.diags_array(
-                        [-2.0 * 1.0, 1.0, 1.0],
+                        [2.0 * conv_param, 1.0, 1.0],
                         offsets=np.array([0, 1, -1]) + int(dim.low_robin is not None),
                         shape=(interior_size, full_size),
                     )
@@ -73,7 +73,7 @@ def lapl_1d_component(dim: Dimension):
                 [
                     sparse.csr_array(
                         (
-                            [-2.0 * (1.0 + h * dim.high_robin), 1.0],
+                            [2.0 * (conv_param - h * dim.high_robin), 1.0],
                             [full_size - 1, full_size - 2],
                             [0, 2],
                         ),
@@ -116,4 +116,27 @@ def lapl_mat(dom: BoxDomain, adj_weight=1.0) -> sparse.csc_array:
             "dimensions must have the same cell width if adjacent weight not 1.0"
         )
 
-    raise NotImplementedError("i will do it in a future commit pinky promisee")
+    conv_param = adj_weight / (1.0 - adj_weight)
+    total_size = reduce(int.__mul__, map(dim_size, dom.dimensions), 1)
+    return (
+        2
+        * (num_dims - 1)
+        / ((1 - adj_weight))
+        * (
+            sum(
+                reduce(
+                    sparse.kron,
+                    (
+                        (
+                            lapl_1d_component(dim, conv_param)
+                            if i in pair
+                            else sparse.eye(dim_size(dim))
+                        )
+                        for i, dim in enumerate(dom.dimensions)
+                    ),
+                )
+                for pair in combinations(range(num_dims), 2)
+            )
+            - 2 * num_dims * (num_dims - 1) / (1 - adj_weight) ** 2 * sparse.eye(total_size)
+        )
+    )
