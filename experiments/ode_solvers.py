@@ -41,7 +41,7 @@ class FixedStepRK(RungeKutta):
         )
 
     def _calc_y_f_new(self, t_new, h, h_abs):
-        return rk_step(self.fun, t, y, self.f, h, self.A, self.B, self.C, self.K)
+        return rk_step(self.fun, self.t, self.y, self.f, h, self.A, self.B, self.C, self.K)
 
     def _step_impl(self):
         t = self.t
