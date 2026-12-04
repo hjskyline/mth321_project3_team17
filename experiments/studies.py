@@ -59,7 +59,12 @@ def convergence():
 def stability():
     rows = []
     m, steps = 64, 12
-    for z_high in (1.8, 1.99, 2.0, 2.01, 2.2):
+    for z_high in sorted(
+        [
+            *np.linspace(1.8, 2.2, 9),
+            *(1.99, 2.01),
+        ]
+    ):
         dt = z_high / rate(m, m-1)
         for k in (1, m-1):
             z = dt * rate(m, k)
