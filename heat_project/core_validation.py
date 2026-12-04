@@ -8,7 +8,8 @@ import runpy
 
 import numpy as np
 
-from .experiments import separated_refinement
+from .experiments import (WEEK10_FINAL_TIME, WEEK10_INTERVALS, WEEK10_STEPSIZES,
+                          separated_refinement)
 from .heat import grid, solve
 from .wave import leapfrog_wave_step, wave_leapfrog_solve
 
@@ -52,18 +53,18 @@ def validate(directory, *, heat_scaffold=None):
     wave_reference = runpy.run_path(str(directory / "hyperbolic_reference.py"))
     tools = runpy.run_path(str(directory / "convergence_tools.py"))
 
-    cases = (("ftcs", "ftcs", "solve_ftcs", 0.4 / 128**2),
-             ("be", "backward_euler", "solve_backward_euler", 1e-4),
-             ("cn", "crank_nicolson", "solve_crank_nicolson", 1e-3))
-    heat_solvers = {alias: partial(_heat_adapter, method, heat_sources["initial_data"])
-                    for method, _, alias, _ in cases}
+    heat_names = {"ftcs": "ftcs", "be": "backward_euler", "cn": "crank_nicolson"}
+    heat_solvers = {f"solve_{name}": partial(_heat_adapter, method, heat_sources["initial_data"])
+                    for method, name in heat_names.items()}
     _course_driver(heat_path, heat_sources, heat_solvers)
     _course_driver(wave_path, wave_sources, {"leapfrog_wave_step": leapfrog_wave_step,
                                            "wave_leapfrog_solve": wave_leapfrog_solve})
 
     largest_heat_gap = 0.0
-    for _, reference, alias, baseline_dt in cases:
-        for n, dt, end in ((127, baseline_dt, 0.1), (31, 0.00037, 0.023), (31, 0.01, 1e-15)):
+    for method, reference in heat_names.items():
+        alias = f"solve_{reference}"
+        baseline = (WEEK10_INTERVALS - 1, WEEK10_STEPSIZES[method], WEEK10_FINAL_TIME)
+        for n, dt, end in (baseline, (31, 0.00037, 0.023), (31, 0.01, 1e-15)):
             actual = heat_solvers[alias](n, dt, end)
             expected = heat_reference[reference](n, dt, end)
             largest_heat_gap = max(largest_heat_gap, _compare(alias, actual, expected, end))
@@ -75,15 +76,7 @@ def validate(directory, *, heat_scaffold=None):
         expected = wave_reference["wave_leapfrog"](n, dt, end, c)
         largest_wave_gap = max(largest_wave_gap, _compare("leapfrog", actual, expected, end))
 
-    refinement, fits = separated_refinement()
-    for fit in fits:
-        group = [row for row in refinement if row["study"] == fit["study"]
-                 and row["method"] == fit["method"]]
-        scales = [row[fit["refined"]] for row in group]
-        errors = [row[fit["norm"]] for row in group]
-        pairwise = tools["pairwise_orders"](scales, errors)
-        if abs(pairwise[-1] - fit["expected"]) > 0.05:
-            raise AssertionError(f"CORE observed-order check disagrees for {fit}")
+    _, fits = separated_refinement(pairwise_orders=tools["pairwise_orders"])
 
     print(f"CORE heat reference: max full-field difference {largest_heat_gap:.3e} (9 cases)")
     print(f"CORE wave reference: max full-field difference {largest_wave_gap:.3e} (4 cases)")

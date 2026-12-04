@@ -9,15 +9,19 @@ from .heat import (METHODS, amplification, discrete_exact, grid, l2, modal_rate,
                    sine_mode, solve)
 
 
+WEEK10_INTERVALS = 128
+WEEK10_FINAL_TIME = 0.1
+WEEK10_STEPSIZES = {"ftcs": 0.4 / WEEK10_INTERVALS**2, "be": 1e-4, "cn": 1e-3}
+
+
 def baseline():
-    intervals = 128
+    intervals = WEEK10_INTERVALS
     h = 1 / intervals
     initial = sine_mode(intervals)
     center = intervals // 2 - 1
-    stepsizes = {"ftcs": 0.4 * h**2, "be": 1e-4, "cn": 1e-3}
     rows = []
-    for method, dt in stepsizes.items():
-        for final_time in (0.05, 0.1, 0.2):
+    for method, dt in WEEK10_STEPSIZES.items():
+        for final_time in (0.05, WEEK10_FINAL_TIME, 0.2):
             reference = np.exp(-np.pi**2 * final_time) * initial
             result = solve(initial, dt, final_time, method)
             error = result.final - reference
@@ -73,6 +77,8 @@ def cn_clinic():
     center = intervals // 2 - 1
     pulse = np.where((x == 0.375) | (x == 0.625), 0.5,
                      ((x > 0.375) & (x < 0.625)).astype(float))
+    initial_projection = project(pulse, highest)
+    first_ratios = {}
     rows = []
     for case, initial in (("sine", sine_mode(intervals)), ("square_pulse", pulse)):
         for r in (0.5, 5):
@@ -83,9 +89,10 @@ def cn_clinic():
                 if np.any(np.diff(norms) > 1e-12):
                     raise AssertionError("implicit step increased the discrete L2 norm")
                 for i, (time, state) in enumerate(zip(result.times, result.states)):
-                    ratio = None
-                    if case == "square_pulse":
-                        ratio = project(state, highest) / project(initial, highest)
+                    ratio = (project(state, highest) / initial_projection
+                             if case == "square_pulse" else None)
+                    if i == 1 and ratio is not None:
+                        first_ratios[method, r] = ratio
                     error = state - discrete_exact(initial, time)
                     rows.append(dict(case=case, method=method, intervals=intervals, r=r,
                                      dt=dt, step=i, time=time, min_u=min(0.0, np.min(state)),
@@ -93,16 +100,11 @@ def cn_clinic():
                                      midpoint=state[center], high_mode_ratio=ratio,
                                      l2_time_error=l2(error)))
 
-    def first_ratio(method, r):
-        return next(row["high_mode_ratio"] for row in rows if row["case"] == "square_pulse"
-                    and row["method"] == method and row["r"] == r and row["step"] == 1)
-
-    for r in (0.5, 5):
+    for (method, r), ratio in first_ratios.items():
         z = r * h**2 * modal_rate(intervals, intervals - 1)
-        for method in ("cn", "rannacher"):
-            if abs(first_ratio(method, r) - amplification(method, z)) > 1e-10:
-                raise AssertionError("highest-mode start-up gain is incorrect")
-    suppression = abs(first_ratio("rannacher", 5) / first_ratio("cn", 5))
+        if abs(ratio - amplification(method, z)) > 1e-10:
+            raise AssertionError("highest-mode start-up gain is incorrect")
+    suppression = abs(first_ratios["rannacher", 5] / first_ratios["cn", 5])
     if not suppression <= 0.02:
         raise AssertionError("Rannacher failed the high-mode suppression criterion")
     return rows, suppression
@@ -136,7 +138,8 @@ def maximum_principle():
     return rows
 
 
-def separated_refinement():
+def separated_refinement(*, pairwise_orders=None):
+    """Fit each error series and optionally verify it with a pairwise oracle."""
     records = []
     for intervals in (16, 32, 64, 128):
         final_time = 0.025
@@ -163,13 +166,18 @@ def separated_refinement():
     for stage, method in groups:
         matching = [row for row in records if (row["study"], row["method"]) == (stage, method)]
         axis = "h" if stage == "space" else "dt"
-        log_scale = np.log([row[axis] for row in matching])
+        scales = [row[axis] for row in matching]
+        log_scale = np.log(scales)
         expected = 1 if method in ("ftcs", "be") else 2
         for norm in ("l2_error", "linf_error"):
-            errors = np.log([row[norm] for row in matching])
-            slope, _ = np.polyfit(log_scale, errors, 1)
+            errors = [row[norm] for row in matching]
+            slope, _ = np.polyfit(log_scale, np.log(errors), 1)
             if abs(slope - expected) > 0.05:
                 raise AssertionError(f"unexpected slope for {stage}/{method}/{norm}: {slope}")
+            if pairwise_orders is not None:
+                final_order = pairwise_orders(scales, errors)[-1]
+                if abs(final_order - expected) > 0.05:
+                    raise AssertionError(f"unexpected pairwise order for {stage}/{method}/{norm}: {final_order}")
             fits.append(dict(study=stage, method=method, norm=norm, refined=axis,
                              levels=len(matching), slope=slope, expected=expected))
     return records, fits

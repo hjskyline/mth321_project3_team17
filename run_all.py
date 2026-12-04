@@ -46,7 +46,7 @@ def main():
     plots.summary(stable_modes, clinic, convergence, options.output / "experiment_summary.png")
 
     for row in baseline:
-        if row["T"] == 0.1:
+        if row["T"] == experiments.WEEK10_FINAL_TIME:
             print(f"Week 10 {row['method'].upper():4} midpoint={row['midpoint']:.4f}, "
                   f"L_inf={row['linf_error']:.3e} PASS")
     print(f"Week 11 r=5 Rannacher/CN first-step |highest mode|={suppression:.5f}")
