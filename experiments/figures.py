@@ -49,19 +49,22 @@ def convergence_figure(rows, path):
 
 def stability_figure(rows, path):
     fig, axes = panels("At z = 2, FTCS reaches its stability limit and CN changes sign",
-                       ["FTCS · after 12 steps", "CN · after the first step"])
-    for ax, method, step in zip(axes,BASE,(12,1)):
-        g = [r for r in rows if r["mode"]==63 and r["method"]==method and r["step"]==step]
+                       ["FTCS · per step", "CN · per step"])
+    for ax, method in zip(axes, BASE):
+        g = [r for r in rows if r["method"] == method]
         x = [r["z_high"] for r in g]
         y = [r["signed_amplitude"] for r in g]
         ax.axvline(2,ls=":",color="#666666")
-        ax.axhline(1 if method=="FTCS" else 0,ls="--",color="#666666",
-                   label="Initial amplitude" if method=="FTCS" else "Sign change")
+        ax.axhline(
+            -1 if method == "FTCS" else 0,
+            ls="--",
+            color="#666666",
+            label="Stability limit" if method == "FTCS" else "Sign change",
+        )
         ax.plot(x,y,"o-",lw=2,ms=7,color=COLORS[method])
-        ax.set(xlabel="Highest-mode step size z = μ Δt", ylabel="Mode amplitude",
-               xlim=(1.75,2.25))
-        ax.annotate(f"{y[-1]:+.3f}",(x[-1],y[-1]),xytext=(-4,12),
-                    textcoords="offset points",ha="right",weight="bold")
+        ax.set(xlabel="Highest-mode step size z = μ Δt", ylabel="Mode amplification")
+        ax.annotate(f"{y[-1]:+.3f}",(x[-1],y[-1]),xytext=(-4,0),
+                    textcoords="offset points",ha="right",va="top",weight="bold")
         ax.margins(y=0.2)
         ax.legend(fontsize=10)
     finish(fig,path)

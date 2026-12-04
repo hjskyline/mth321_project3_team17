@@ -58,27 +58,30 @@ def convergence():
 
 def stability():
     rows = []
-    m, steps = 64, 12
-    for z_high in sorted(
+    m = 64
+    for z in sorted(
         [
-            *np.linspace(1.8, 2.2, 9),
-            *(1.99, 2.01),
+            *np.linspace(0.5, 3.5, 7),
+            *(1.9, 2.1),
         ]
     ):
-        dt = z_high / rate(m, m-1)
-        for k in (1, m-1):
-            z = dt * rate(m, k)
-            for method in BASE:
-                states = evolve(mode(m, k), dt, steps, method, range(steps+1))
-                for i, u in states.items():
-                    observed = amplitude(u, k)
-                    theory = gain(method, z)**i
-                    if not np.isclose(theory, observed, atol=2e-12, rtol=1e-12):
-                        raise RuntimeError("signed mode disagrees with amplification analysis")
-                    rows.append(dict(method=method, intervals=m, mode=k, z_high=z_high,
-                                     z_mode=z, r=dt*m*m, dt=dt, step=i, t=i*dt,
-                                     signed_amplitude=observed, predicted=theory,
-                                     semidiscrete_exact=np.exp(-i*z), norm_l2=l2(u)))
+        dt = z / rate(m, m - 1)
+        for method in BASE:
+            state = evolve(mode(m, m - 1), dt, 1, method)
+            u = state[1]
+            observed = amplitude(u, m - 1)
+            theory = gain(method, z)
+            if not np.isclose(theory, observed, atol=2e-12, rtol=1e-12):
+                raise RuntimeError(
+                    "signed mode disagrees with amplification analysis"
+                )
+            rows.append(
+                dict(
+                    method=method,
+                    z_high=z,
+                    signed_amplitude=observed,
+                )
+            )
     return rows
 
 
