@@ -212,8 +212,8 @@ def transfer_figure(rows, cost, path):
 
 
 def transient(path):
-    m, k, weight, steps = 64, 31, 0.25, 8
-    dt = 12.0 / rate(m, k)
+    m, k, weight, steps = 16, 7, 0.25, 16
+    dt = 8.0 / rate(m, k)
     components = [(1, 1), (k, weight)]
     states = {n: evolve(profile(m, components), dt, steps, n, range(steps+1))
               for n in ("CN", "Rannacher")}
@@ -237,6 +237,6 @@ def transient(path):
         ax.set_title(f"High-frequency transient  |  step {i}  |  t = {t:.5f}")
         return list(lines.values())
 
-    animation = FuncAnimation(fig, frame, frames=steps+1, interval=500, repeat=True)
-    animation.save(path, writer=PillowWriter(fps=2), dpi=90)
+    animation = FuncAnimation(fig, frame, frames=steps+1, interval=250, repeat=True)
+    animation.save(path, writer=PillowWriter(fps=4), dpi=90)
     plt.close(fig)
