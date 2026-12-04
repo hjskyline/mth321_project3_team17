@@ -33,13 +33,14 @@ def main():
     clinic, suppression = experiments.cn_clinic()
     bounds = experiments.maximum_principle()
     convergence, fits = experiments.separated_refinement()
+    cost_trials, matched = experiments.matched_accuracy()
     waves = wave.startup_study()
 
     options.output.mkdir(parents=True, exist_ok=True)
     tables = {"week10_baseline": baseline, "ftcs_cn_stability": stable_modes,
               "week11_cn_clinic": clinic, "week11_wave_startup": waves,
               "week12_maximum_principle": bounds, "separated_errors": convergence,
-              "loglog_fits": fits}
+              "loglog_fits": fits, "cost_trials": cost_trials, "matched_accuracy": matched}
     for name, table in tables.items():
         write_table(options.output / f"{name}.csv", table)
     plots.summary(stable_modes, clinic, convergence, options.output / "experiment_summary.png")
@@ -58,6 +59,10 @@ def main():
     for row in fits:
         if row["norm"] == "l2_error":
             print(f"{row['study'].capitalize()} {row['method']:12} fitted L2 order={row['slope']:.5f}")
+    for row in matched:
+        print(f"Matched target {row['target']:.0e}: {row['method'].upper():4} "
+              f"steps={row['steps']:4}, error={row['linf_time_error']:.3e}, "
+              f"median={row['median_ms']:.3f} ms")
     print(f"Wrote {len(tables)} tables and one figure to {options.output}")
 
 

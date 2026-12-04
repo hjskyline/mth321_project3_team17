@@ -4,7 +4,7 @@ import numpy as np
 from scipy.linalg import expm
 
 from heat_project.heat import METHODS, amplification, discrete_exact, modal_rate, sine_mode, solve
-from heat_project.wave import leapfrog
+from heat_project.wave import leapfrog, wave_leapfrog_solve
 
 
 class HeatTests(unittest.TestCase):
@@ -72,6 +72,20 @@ class WaveTests(unittest.TestCase):
         dt = 0.01
         solution = leapfrog(displacement, velocity, dt, 2, "taylor")
         np.testing.assert_allclose(solution[1], dt * velocity, atol=1e-14, rtol=0)
+
+    def test_wave_course_endpoint_with_shortened_last_step(self):
+        n, dt, final_time = 63, 0.006, 0.05
+        full_steps, remainder = 8, 0.002
+        rate = modal_rate(n + 1, 1)
+        angle = np.arccos(1 - 0.5 * dt**2 * rate)
+        last = np.cos(full_steps * angle)
+        previous = np.cos((full_steps - 1) * angle)
+        amplitude = (last + (remainder / dt) * (last - previous)
+                     - 0.5 * remainder * (dt + remainder) * rate * last)
+        x, result, t = wave_leapfrog_solve(n, dt, final_time)
+        self.assertEqual(t, final_time)
+        np.testing.assert_allclose(result, amplitude * sine_mode(n + 1), atol=1e-13, rtol=0)
+        self.assertLess(np.max(np.abs(result - np.sin(np.pi * x) * np.cos(np.pi * t))), 1e-5)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,8 @@
 """Experiment designs and numerical checks for Tutorials 10–12."""
 
+from statistics import median
+from time import perf_counter
+
 import numpy as np
 
 from .heat import (METHODS, amplification, discrete_exact, grid, l2, modal_rate,
@@ -170,3 +173,36 @@ def separated_refinement():
             fits.append(dict(study=stage, method=method, norm=norm, refined=axis,
                              levels=len(matching), slope=slope, expected=expected))
     return records, fits
+
+
+def matched_accuracy():
+    """Measure FTCS and CN cost at common final-time tolerances and on one grid."""
+    intervals, final_time = 128, 1 / 32
+    initial = sine_mode(intervals) + 0.2 * sine_mode(intervals, 5)
+    reference = discrete_exact(initial, final_time)
+    candidates, matched = [], []
+    for method in ("ftcs", "cn"):
+        for steps in (8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192):
+            dt = final_time / steps
+            if method == "ftcs" and dt * intervals**2 > 0.5:
+                continue
+            warmup = solve(initial, dt, final_time, method)
+            samples = []
+            for _ in range(5):
+                start = perf_counter()
+                solve(initial, dt, final_time, method)
+                samples.append(1e3 * (perf_counter() - start))
+            candidates.append(dict(method=method, intervals=intervals, T=final_time, dt=dt,
+                                   steps=steps, linear_solves=steps if method == "cn" else 0,
+                                   linf_time_error=np.max(np.abs(warmup.final - reference)),
+                                   median_ms=median(samples), min_ms=min(samples), max_ms=max(samples)))
+
+    for target in (1e-4, 1e-5):
+        for method in ("ftcs", "cn"):
+            eligible = [row for row in candidates if row["method"] == method
+                        and row["linf_time_error"] <= target]
+            if not eligible:
+                raise AssertionError(f"no {method} case met the target {target:g}")
+            selected = min(eligible, key=lambda row: row["steps"])
+            matched.append(dict(target=target, **selected))
+    return candidates, matched

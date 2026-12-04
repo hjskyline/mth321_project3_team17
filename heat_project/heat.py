@@ -1,12 +1,13 @@
 """Time integration and reference solutions for heat flow on the unit interval."""
 
 from dataclasses import dataclass
-import math
 
 import numpy as np
 from scipy.fft import dst, idst
 from scipy.sparse import diags, eye
 from scipy.sparse.linalg import factorized
+
+from .timegrid import split_time
 
 
 METHODS = ("ftcs", "be", "cn", "rannacher")
@@ -97,14 +98,7 @@ def solve(initial, dt, final_time, method, *, kappa=1.0, history=False,
             factorizations[size] = factorized(identity - size * lap)
         return factorizations[size]
 
-    full_steps = math.floor(final_time / dt)
-    remainder = final_time - full_steps * dt
-    rounding = min(8 * math.ulp(final_time), dt / 4)
-    if remainder >= dt - rounding:
-        full_steps += 1
-        remainder = 0.0
-    elif full_steps and remainder <= rounding:
-        remainder = 0.0
+    full_steps, remainder = split_time(dt, final_time)
     intervals = full_steps + int(remainder > 0)
     saved_times = [0.0] if history else []
     saved_states = [u] if history else []
