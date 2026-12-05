@@ -75,8 +75,10 @@ def pulse():
     u, x = initial_data(m, "Square pulse"), grid(m)
     lap = operator(m)
     observations = (1, 2, 4, 8)
-    snapshots = {name:evolve(u, dt, max(observations), name, observations)
-                 for name in ("CN", "Rannacher")}
+    snapshots = {
+        name: evolve(u, dt, max(observations), name, observations)
+        for name in ("CN", "Rannacher", "Radau")
+    }
     points, diagnostics = [], []
     for step in observations:
         t = step*dt
@@ -94,8 +96,18 @@ def pulse():
                                     linf_space=max(abs(grid_ref-exact)), tail_bound=tail,
                                     total_variation=sum(abs(np.diff(np.r_[0,values,0])))))
         for i in range(len(x)):
-            points.append(dict(x=x[i], step=step, t=t, initial=u[i], exact=exact[i],
-                               cn=snapshots["CN"][step][i], damped=snapshots["Rannacher"][step][i]))
+            points.append(
+                dict(
+                    x=x[i],
+                    step=step,
+                    t=t,
+                    initial=u[i],
+                    exact=exact[i],
+                    cn=snapshots["CN"][step][i],
+                    damped=snapshots["Rannacher"][step][i],
+                    radau=snapshots["Radau"][step][i],
+                )
+            )
     return points, diagnostics
 
 

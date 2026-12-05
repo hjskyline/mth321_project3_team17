@@ -8,7 +8,7 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 from .heat import evolve, grid, rate
 from .studies import ALL, BASE, STARTUP_TOL, profile
 
-COLORS = {"FTCS": "#246490", "CN": "#a94b26", "Rannacher": "#147466"}
+COLORS = {"FTCS": "#246490", "CN": "#a94b26", "Rannacher": "#147466", "RK3": "C4", "Radau": "C5"}
 
 
 def finish(fig, path):
@@ -35,7 +35,9 @@ def convergence_figure(rows, path):
                        ["Spatial error · continuous reference", "Time error · fixed-grid reference"])
     for ax, study, variable in zip(axes, ("space","time"), ("h","dt")):
         methods = BASE if study == "space" else ALL
-        for name, marker, style in zip(methods, ("o","x","s"), ("-","--","-.")):
+        for name, marker, style in zip(
+            methods, ("o", "x", "s", "d"), ("-", "--", "-.", ":")
+        ):
             g = [r for r in rows if r["study"]==study and r["method"]==name]
             p = g[-1]["pairwise_order"]
             ax.loglog([r[variable] for r in g], [r["l2_error"] for r in g],
@@ -131,7 +133,7 @@ def cost_figure(rows, matched, path):
                         fmt="none",ecolor="#25303a",capsize=3)
             ax.annotate(f"{v:.2f} ms · {win['steps']} steps",(trial["max_ms"],i),
                         xytext=(5,0),textcoords="offset points",va="center",fontsize=10)
-        ax.set_yticks(range(3),ALL)
+        ax.set_yticks(range(len(ALL)),ALL)
         ax.invert_yaxis()
         ax.set_xlim(0,ax.get_xlim()[1]*1.48)
         ax.set_xlabel("Solver time (ms)")
@@ -143,12 +145,17 @@ def pulse_figure(points, metrics, path):
     fig,(left,right)=panels("Startup damping smooths the edge of a square heat pulse",
                             ["Temperature near the left jump · step 1","Maximum error against the continuous PDE"])
     rows=[r for r in points if r["step"]==1 and 0.27<=r["x"]<=0.48]
-    for key,label,color,style in (("initial","Initial","0.65",":"),("exact","Exact PDE","#222222","--"),
-                                  ("cn","CN",COLORS["CN"],"o-"),("damped","Rannacher",COLORS["Rannacher"],".-")):
+    for key, label, color, style in (
+        ("initial", "Initial", "0.65", ":"),
+        ("exact", "Exact PDE", "#222222", "--"),
+        ("cn", "CN", COLORS["CN"], "o-"),
+        ("damped", "Rannacher", COLORS["Rannacher"], ".-"),
+        ("radau", "Radau", COLORS["Radau"], ".-"),
+    ):
         left.plot([r["x"] for r in rows],[r[key] for r in rows],style,color=color,label=label,ms=4)
     left.set(xlabel="Position along rod",ylabel="Temperature")
     left.legend(fontsize=10)
-    for method in ("CN","Rannacher"):
+    for method in ("CN", "Rannacher", "Radau"):
         g=[r for r in metrics if r["method"]==method]
         right.semilogy([r["step"] for r in g],[r["linf_pde"] for r in g],"o-",
                        color=COLORS[method],label=method)

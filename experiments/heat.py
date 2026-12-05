@@ -7,7 +7,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.sparse import diags
 from scipy.sparse.linalg import splu
-from .ode_solvers import FixedStepTheta
+from .ode_solvers import FixedStepTheta, rk_step, FixedStepRK3, FixedStepRadau
 
 
 def grid(m):
@@ -24,6 +24,13 @@ def rate(m, k):
     return 4 * m**2 * np.sin(np.pi * k / (2 * m))**2
 
 
+def exp_pade_approx_num(k, j, z):
+    P_kj = 1.0
+    for ki in range(k):
+        P_kj = 1.0 + P_kj * z * (ki + 1) / ((j + 1 + ki) * (k - ki))
+    return P_kj
+
+
 def gain(method, z):
     if method == "FTCS":
         return 1 - z
@@ -31,6 +38,20 @@ def gain(method, z):
         return (1 - z / 2) / (1 + z / 2)
     if method == "Rannacher":
         return (1 + z / 2)**-2  # first full interval only
+    if method == "RK3":
+        return rk_step(
+            fun=lambda _t, y: -z * y,
+            t=0.0,
+            y=1.0,
+            f=-z,
+            h=1.0,
+            A=FixedStepRK3.A,
+            B=FixedStepRK3.B,
+            C=FixedStepRK3.C,
+            K=np.empty((FixedStepRK3.n_stages + 1, 1)),
+        )[0]
+    if method == "Radau":
+        return exp_pade_approx_num(2, 3, -z) / exp_pade_approx_num(3, 2, z)
     raise ValueError(method)
 
 
@@ -54,7 +75,7 @@ def evolve(initial, dt, steps, method, save=()):
         raise ValueError("expected a finite, nonempty interior profile")
     if not np.isfinite(dt) or dt <= 0 or not isinstance(steps, int) or steps < 1:
         raise ValueError("expected a positive step size and integer step count")
-    if method not in ("FTCS", "CN", "Rannacher"):
+    if method not in ("FTCS", "CN", "Rannacher", "RK3", "Radau"):
         raise ValueError(method)
     wanted = set(save) | {steps}
     if any(not isinstance(i, int) or not 0 <= i <= steps for i in wanted):
@@ -76,10 +97,27 @@ def evolve(initial, dt, steps, method, save=()):
         fun,
         (0.0, dt * steps),
         initial,
-        method=FixedStepTheta,
         num_steps=steps,
-        jac=matrix,
-        theta=0.0 if method == "FTCS" else 0.5 if method == "CN" else "Rannacher",
+        **(
+            dict(method=FixedStepRK3)
+            if method == "RK3"
+            else (
+                dict(
+                    method=FixedStepRadau,
+                    jac=matrix,
+                )
+                if method == "Radau"
+                else dict(
+                    method=FixedStepTheta,
+                    jac=matrix,
+                    theta=(
+                        0.0
+                        if method == "FTCS"
+                        else 0.5 if method == "CN" else "Rannacher"
+                    ),
+                )
+            )
+        )
     )
     ret = {i: soln.y.T[i] for i in wanted}
     return ret

@@ -1,6 +1,7 @@
 import numpy as np
 import scipy.integrate as itg
 from scipy.integrate._ivp.rk import RungeKutta, rk_step
+import scipy.integrate._ivp.radau as radau
 from scipy.sparse import issparse, eye_array
 from scipy.sparse.linalg import splu
 
@@ -16,32 +17,17 @@ class RK21(RungeKutta):
     P = np.array([[1.0, 1, -1], [0, -1, 1]])
 
 
-class FixedStepRK(RungeKutta):
-    def __init__(
-        self, fun, t0, y0, t_bound, num_steps=50, vectorized=False, **extraneous
-    ):
-        itg._ivp.common.warn_extraneous(extraneous)
-
+class FixedStepODESolverMixin:
+    def init_fixed_step(self, t0, t_bound, num_steps):
         self.num_steps = num_steps
         self.steps_taken = 0
         self.step_ts = np.linspace(t0, t_bound, num_steps + 1)
         max_step = np.max(np.abs(self.step_ts[1:] - self.step_ts[:-1]))
         first_step = np.abs(self.step_ts[1] - self.step_ts[0])
-
-        super().__init__(
-            fun,
-            t0,
-            y0,
-            t_bound,
-            max_step=max_step,
-            rtol=1e-3,
-            atol=1e-6,
-            vectorized=vectorized,
-            first_step=first_step,
-        )
+        return max_step, first_step
 
     def _calc_y_f_new(self, t_new, h, h_abs):
-        return rk_step(self.fun, self.t, self.y, self.f, h, self.A, self.B, self.C, self.K)
+        raise NotImplementedError
 
     def _step_impl(self):
         t = self.t
@@ -56,11 +42,13 @@ class FixedStepRK(RungeKutta):
             return False, self.TOO_SMALL_STEP
 
         y_new, f_new = self._calc_y_f_new(t_new, h, h_abs)
+        if y_new is False:
+            return y_new, f_new
 
         self.h_previous = h
-        self.y_old = y
-
+        self.t_old = t
         self.t = t_new
+        self.y_old = y
         self.y = y_new
 
         self.h_abs = h_abs
@@ -68,6 +56,32 @@ class FixedStepRK(RungeKutta):
         self.steps_taken += 1
 
         return True, None
+
+
+class FixedStepRK(FixedStepODESolverMixin, RungeKutta):
+    def __init__(
+        self, fun, t0, y0, t_bound, num_steps=50, vectorized=False, **extraneous
+    ):
+        itg._ivp.common.warn_extraneous(extraneous)
+
+        max_step, first_step = self.init_fixed_step(t0, t_bound, num_steps)
+
+        super().__init__(
+            fun,
+            t0,
+            y0,
+            t_bound,
+            max_step=max_step,
+            rtol=1e-3,
+            atol=1e-6,
+            vectorized=vectorized,
+            first_step=first_step,
+        )
+
+    def _calc_y_f_new(self, t_new, h, h_abs):
+        return rk_step(
+            self.fun, self.t, self.y, self.f, h, self.A, self.B, self.C, self.K
+        )
 
 
 class FixedStepRK1(FixedStepRK, RK21):
@@ -84,6 +98,120 @@ class FixedStepRK5(FixedStepRK, itg.RK45):
 
 class FixedStepRK8(FixedStepRK, itg.DOP853):
     pass
+
+
+class FixedStepRadau(FixedStepODESolverMixin, itg.Radau):
+    def __init__(
+        self,
+        fun,
+        t0,
+        y0,
+        t_bound,
+        num_steps=50,
+        jac=None,
+        jac_sparsity=None,
+        vectorized=False,
+        first_step=None,
+        **extraneous,
+    ):
+        itg._ivp.common.warn_extraneous(extraneous)
+        max_step, first_step = self.init_fixed_step(t0, t_bound, num_steps)
+        super().__init__(
+            fun,
+            t0,
+            y0,
+            t_bound,
+            max_step=max_step,
+            rtol=1e-3,
+            atol=1e-6,
+            jac=jac,
+            jac_sparsity=jac_sparsity,
+            vectorized=vectorized,
+            first_step=first_step,
+        )
+
+    def _calc_y_f_new(self, t_new, h, h_abs):
+        t = self.t
+        y = self.y
+        f = self.f
+
+        J = self.J
+        LU_real = self.LU_real
+        LU_complex = self.LU_complex
+
+        current_jac = self.current_jac
+        jac = self.jac
+
+        message = None
+
+        if self.sol is None:
+            Z0 = np.zeros((3, y.shape[0]))
+        else:
+            Z0 = self.sol(t + h * radau.C).T - y
+
+        scale = self.atol + np.abs(y) * self.rtol
+
+        converged = False
+        while not converged:
+            if LU_real is None or LU_complex is None:
+                LU_real = self.lu(radau.MU_REAL / h * self.I - J)
+                LU_complex = self.lu(radau.MU_COMPLEX / h * self.I - J)
+
+            converged, n_iter, Z, rate = radau.solve_collocation_system(
+                self.fun,
+                t,
+                y,
+                h,
+                Z0,
+                scale,
+                self.newton_tol,
+                LU_real,
+                LU_complex,
+                self.solve_lu,
+            )
+
+            if not converged:
+                if current_jac:
+                    break
+
+                J = self.jac(t, y, f)
+                current_jac = True
+                LU_real = None
+                LU_complex = None
+
+        if not converged:
+            return False, "collocation"
+
+        y_new = y + Z[-1]
+        ZE = Z.T.dot(radau.E) / h
+
+        recompute_jac = jac is not None and n_iter > 2 and rate > 1e-3
+
+        if recompute_jac:
+            LU_real = None
+            LU_complex = None
+
+        f_new = self.fun(t_new, y_new)
+        if recompute_jac:
+            J = jac(t_new, y_new, f_new)
+            current_jac = True
+        elif jac is not None:
+            current_jac = False
+
+        self.Z = Z
+
+        self.LU_real = LU_real
+        self.LU_complex = LU_complex
+        self.current_jac = current_jac
+        self.J = J
+
+        return y_new, f_new
+
+    def _step_impl(self):
+        success, message = super()._step_impl()
+        if success:
+            self.sol = self._compute_dense_output()
+        return success, message
 
 
 class FixedStepTheta(FixedStepRK1):
