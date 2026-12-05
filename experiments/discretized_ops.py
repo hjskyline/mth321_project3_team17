@@ -11,15 +11,7 @@ BoxDomain = namedtuple("BoxDomain", ["dimensions"])
 
 
 def get_df(domain: BoxDomain):
-    return np.prod(
-        [
-            dim.num_divs
-            - 1
-            + int(dim.low_robin is not None)
-            + int(dim.high_robin is not None)
-            for dim in domain.dimensions
-        ]
-    )
+    return reduce(int.__mul__, map(dim_size, domain.dimensions), 1)
 
 
 def dim_size(dim: Dimension):
@@ -117,7 +109,7 @@ def lapl_mat(dom: BoxDomain, adj_weight=1.0) -> sparse.csc_array:
         )
 
     conv_param = adj_weight / (1.0 - adj_weight)
-    total_size = reduce(int.__mul__, map(dim_size, dom.dimensions), 1)
+    total_size = get_df(dom)
     return (
         2
         * (num_dims - 1)
