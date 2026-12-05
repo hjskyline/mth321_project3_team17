@@ -84,7 +84,6 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    print(args)
     if args.list:
         print("\n".join(str(k) for k in ANALYSIS_SPEC.keys()))
         exit(0)
