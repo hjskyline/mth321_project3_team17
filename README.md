@@ -1,64 +1,74 @@
 # MTH321 Project 3 · Team 17
 
-When is a damping step worth its cost in a heat equation simulation? We compare FTCS and Crank–Nicolson (CN), then replace the first CN step with two backward Euler half-steps (Rannacher startup). The experiment distinguishes stability, accuracy at the first measured time and final-time accuracy.
+**Research question:** *In 1D and 2D heat-diffusion simulations, when is Crank–Nicolson's unconditional stability misleading, how can we predict and control transient errors across temperature ($L^2$), heat flux ($H^1$), full trajectories, and 2D operator splitting, and what is the measured cost–accuracy trade-off?*
 
-**[展示用实验结果：从方形热斑到启动策略的五个问题](results/README.md)** · [Heat pulse figure](results/pulse.png) · [Startup decisions](results/startup.png) · [Transfer and cost](results/transfer.png)
+**[Full English Results & Presentation Guide](results/README.md)** · **[Offline Interactive Browser Lab](demo.html)** · [Square Pulse](results/pulse.png) · [Flux Trap](results/flux_diagnostics.png) · [2D Hot Cross](results/plate_2d.png) · [2D >20× Speedup](results/cost_2d.png)
 
-## Reproduce the experiments
+## One-Command Reproduction
 
-Use Python 3.12. In a fresh virtual environment, run `python -m pip install -r requirements.txt` once. From the repository root run:
+Use Python 3.12. In a fresh virtual environment, install pinned dependencies once:
 
 ```sh
-python reproduce.py
+python -m pip install -r requirements.txt
+python run_all.py
 ```
 
-This runs six unit tests and the original standard-library reference case, recomputes the ten CSV tables and renders seven plots and a nine-frame animation. Expect timing columns to change between runs. The numerical experiments use no random inputs. [Runtime metadata](results/environment.json) records the reference machine's OS, architecture and package versions.
+(`python reproduce.py` runs the identical pipeline.) This executes all 20 unit tests and the standalone standard-library FTCS reference (`experiments/heat_baseline.py`), regenerates 24 CSV tables and `results/plate_2d_snapshots.npz`, renders 14 static figures and 2 fixed-axis GIF animations, updates [results/README.md](results/README.md), and records [results/environment.json](results/environment.json). All numerical experiments are completely deterministic (no random sampling); only wall-clock timing columns vary across hardware.
 
-## Model and numerical methods
+## Mathematical Model, Schemes & Library Boundary
 
-All quantities are dimensionless. On the unit interval we solve $u_t=u_{xx}$, with zero temperature at both endpoints. The smooth reference profiles are finite sine sums. Additional validation uses a tent, a square pulse with half-values at its jumps, and a unit-height grid spike. All satisfy the zero endpoint data. The square pulse has an infinite sine series in the continuous model. Integration by parts gives $d\|u\|_2^2/dt=-2\|u_x\|_2^2$; the sine-series solution gives existence and this estimate gives uniqueness and continuous dependence. Mode $k$ decays by $\exp[-(k\pi)^2 t]$. The sine baseline uses $T=0.1$. The other end times are specified below or recorded per configuration.
+All quantities are dimensionless ($\kappa = 1$). We solve the homogeneous Dirichlet heat IBVP:
+- **1D:** $u_t = u_{xx}$ on $(0, 1)$ with $u(0, t) = u(1, t) = 0$, discretised on $M$ uniform intervals ($h = 1/M$, $M - 1$ interior nodes).
+- **2D:** $u_t = u_{xx} + u_{yy}$ on $(0, 1)^2$ with $u|_{\partial\Omega} = 0$, discretised on $M \times M$ uniform intervals ($(M - 1)^2$ interior unknowns).
 
-With $M$ equal intervals and $h=1/M$, store only the $M-1$ interior values. The centred difference $L_h$ has diagonal $-2/h^2$ and off-diagonals $1/h^2$. Dropping the known zero endpoints gives the boundary-adjacent rows. Forward Euler on $U'=L_hU$ gives $U^{n+1}=(I+\Delta t L_h)U^n$. Averaging the spatial term at the two time levels gives $(I-\Delta t L_h/2)U^{n+1}=(I+\Delta t L_h/2)U^n$. Each backward Euler half-step solves with the same left-hand matrix as CN. Two half-steps cover the first full interval; subsequent intervals use CN.
+Well-posedness follows from the energy identity $\frac{d}{dt}\|u\|_2^2 = -2\|\nabla u\|_2^2$ (uniqueness and continuous dependence) and exact sine-series representations (existence).
 
-For these homogeneous Dirichlet boundaries the grid sine vectors diagonalise $L_h$ with eigenvalues $-\mu_k$, where $\mu_k=4\sin^2(k\pi/(2M))/h^2$ for $1\le k<M$. With $z=\mu_k\Delta t$ the amplification factors are $1-z$ (FTCS), $(1-z/2)/(1+z/2)$ (CN), and $(1+z/2)^{-2}$ (the startup interval). Testing the largest $\mu_k$ gives the exact finite-grid FTCS stability limit $\mu_{M-1}\Delta t\le2$; $r=\Delta t/h^2\le1/2$ suffices for every grid. CN is contractive for all modes, yet its gain changes sign at $z=2$ and approaches $-1$ as $z$ increases. Track signed mode amplitude as well as the norm.
+- **Derived and implemented directly:** centred spatial operators $L_h$ and $L_{2D}$; explicit FTCS, Crank–Nicolson (CN), and Giles–Carter Rannacher startups (`Rannacher` = 2 backward Euler half-steps `RT1/2`, `Rannacher4q` = 4 quarter-steps `RT1/4`, `Rannacher2x2` = 4 half-steps `RT2/2`); staggered cell-face heat flux $q_{j+1/2} = -(u_{j+1} - u_j)/h$ and discrete curvature $L_h u$; 2D Peaceman–Rachford ADI splitting and factored Rannacher-ADI (whose backward-Euler startup interval is M-matrix positivity-preserving); and exact DST-I spectral controllers for $L^2$, $H^1$/$H^2$, full trajectories, and 2D grids.
+- **Library routines called (all direct, zero iterative solver tolerances):**
+  - `scipy.sparse.linalg.splu` (direct sparse LU, factored once per distinct implicit coefficient: one factor for constant-step CN / `RT1/2` / `RT2/2`, two factors for `RT1/4` quarter-step startup plus continuation) for 1D tridiagonal CN/Rannacher and 2D unsplit sparse baselines (`CN2D`, `Rannacher2D`, `Rannacher4q2D`).
+  - `scipy.linalg.cholesky_banded` / `cho_solve_banded` (direct SPD banded Cholesky, factored once per distinct implicit coefficient) for $O(M^2)$ 1D directional sweeps in 2D ADI and Rannacher-ADI.
+  - `scipy.fft.dst` / `dstn` / `idstn` (orthonormal type-I discrete sine transform) for exact modal decomposition on uniform Dirichlet grids.
+  - `scipy.sparse.linalg.expm_multiply` and `scipy.linalg.eigh_tridiagonal` strictly as **independent verification oracles** (never inside production time steppers).
 
-[Solver implementation](experiments/heat.py) uses NumPy array operations for our FTCS and CN right-hand sides. SciPy sparse LU (`splu`, defaults) factors the constant implicit matrix once per run; there is no iterative stopping tolerance. Tests check the boundary rows against a separately assembled dense matrix. All runs use an integer number of full steps to end at their stated physical time.
+## Summary of Experimental Evidence
 
-## Experiments and evidence
-
-| Study | Design | Evidence |
+| Module | Core Finding | Primary Artifacts |
 |---|---|---|
-| Space | $M=16,32,64,128$, $T=0.025$, mode 1, $r=0.005$. Compare to the continuous exact solution. At each grid halve the time step again and measure the change relative to the original error. | [CSV](results/convergence.csv) · [Convergence plot](results/convergence.png) |
-| Time | Fix $M=32$, $T=0.05$, mode 3. Double the step count from 128 to 1024 and compare with the exact grid evolution $\exp(-\mu_3 t)$ to isolate time error. | [CSV](results/convergence.csv) |
-| Stability | At $M=64$ put the highest mode just below, at and above $z=2$ and track twelve signed updates. Repeat with mode 1 at identical step sizes. Compare each observed amplitude to its predicted discrete gain raised to the step count. | [CSV](results/stability.csv) · [Stability plot](results/stability.png) |
-| Startup | For $M=64$, add mode 15 or 31 to mode 1 with weight 0.002, 0.05 or 0.25. Sweep seven high-mode step sizes from 0.5 to 24. Test a first-step absolute discrete $L^2$ tolerance of 0.01. Also measure continuous-PDE maximum error after eight steps. Within a configuration both methods share the same end time; across step sizes the end time varies. | [CSV](results/startup.csv) · [Startup plot](results/startup.png) · [Transient animation](results/startup.gif) |
-| Cost | Fix $M=128$, $T=1/32$, and initial profile mode 1 plus 0.1 times mode 15. Measure maximum nodal error against the exact PDE at $T/16,T/8,T/4,T/2,T$. Choose the smallest median runtime among tested stable configurations meeting the same target. | [All trials](results/cost_trials.csv) · [Matched costs](results/matched_cost.csv) · [Cost plot](results/cost.png) |
+| **1D Core** (`studies.py`, `transfer.py`) | Separated refinement confirms spatial order 2 and temporal orders 1 (FTCS) / 2 (CN, Rannacher). At $z = 2$, FTCS crosses stability while CN changes sign. At $r = 16$, CN sends a positive spike to $-0.652$ while $L^2$ energy still drops to 66.2%. On the square pulse, Rannacher reduces step-1 $L^\infty$ PDE error 8.3× ($0.2736 \to 0.0330$). 1D spectral startup controller passes **81/81** held-out cases. | [convergence.png](results/convergence.png) · [stability.png](results/stability.png) · [positivity.png](results/positivity.png) · [pulse.png](results/pulse.png) · [transfer.png](results/transfer.png) |
+| **Trajectory, Plateau & Course Benchmarks** (`trajectory_spacetime.py`) | Exposes step-2 overshoot counterexample (`Sine k=8`, step 1 passes $0.00202$, step 2 misses at $0.01162$). Upgrading to a minimum-work all-outputs planner (over first-interval startup + uniform subsequent CN substeps) raises pass rate from **38/48** (594 solves) to **48/48** (688 solves). Space–time decomposition proves temporal refinement stalls at the spatial floor ($2.03\times 10^{-4}$ at $M=128$). Automated regression matches **Tutorial 10 Experiments B & C** to $< 10^{-3}$ relative error. | [trajectory.png](results/trajectory.png) · [space_time.png](results/space_time.png) · [tutorial_benchmarks.csv](results/tutorial_benchmarks.csv) |
+| **Extension B: Heat Flux & $H^1$ Regime Atlas** (`flux_study.py`) | Demonstrates the Giles–Carter derivative trap: on the Tent profile, step-1 CN temperature $L^\infty$ error is only $0.0165$, yet staggered heat-flux $L^\infty$ error reaches $1.445$ (and $35.04$ on the Square pulse). `Rannacher4q` (`RT1/4`) cuts flux error by 19.8×–37.1× and beats both `RT1/2` and `RT2/2` at step 2. Across 81 tests, **44/81** $L^2$-controlled plans violate the matching relative $H^1$ flux target, while exact Parseval $H^1$ control passes **81/81**. | [flux_diagnostics.png](results/flux_diagnostics.png) · [flux_regime.png](results/flux_regime.png) |
+| **Extension A: 2D ADI Splitting & Scaling** (`heat2d.py`) | Proves 2D Peaceman–Rachford ADI has modal gain $\frac{1-z_x/2}{1+z_x/2}\frac{1-z_y/2}{1+z_y/2}$, which flips axial modes ($z_x \gg 2, z_y \ll 2$) negative while **freezing diagonal corner checkerboards ($z_x, z_y \gg 2$) toward $+1$**. Factored Rannacher-ADI guarantees non-negativity across the damped startup interval (M-matrix factors) and suppresses both edge and corner high frequencies. 2D DST-I control passes **54/54** held-out tests and achieves **>20× wall-clock speedup** over 2D sparse-LU CN at $M = 128$ (16,129 unknowns, matched first-step $L^2 \le 0.01$ timed over 8 steps). | [corner_mode_2d.png](results/corner_mode_2d.png) · [plate_2d.png](results/plate_2d.png) · [cost_2d.png](results/cost_2d.png) · [plate_2d.gif](results/plate_2d.gif) |
 
-**Using the startup criterion.** For initial modal weights $a_k$ and a candidate gain $g$, grid orthogonality predicts a first-step squared temporal error of $\tfrac12\sum_k a_k^2[g(z_k)-\exp(-z_k)]^2$. If CN meets the tolerance, ordinary startup suffices. If only the damped version meets it, use damping. If both exceed the threshold, retest with a smaller step. Across the 42 configurations, both met the tolerance in 24, only the damped version in 10, and neither in 8. For mode 31, weight 0.25 and $z=12$, damping reduced first-step error from 0.12627 to 0.003607. With weight 0.002 at the same $z$, ordinary CN was already within tolerance. These decisions concern first-step temporal error on the stated grid. Spatial error and a different quantity of interest may change the choice.
+## Repository Structure & Teammate Integration Hooks
 
-**Reading the other results.** The finest-pair spatial orders were 1.99995 (FTCS) and 1.99994 (CN). Halving the time step changed FTCS spatial-study errors by at most 1.55% of the measured error. The finest-pair time orders were 0.99727 and 2.00000. In the recorded cost trial at target 0.002, FTCS needed at least 1024 steps for stability among tested configurations; CN met the error target with 32 steps and had the shortest recorded median. At 0.0005 both implicit variants qualified at 64 steps and their measured times were close. Timing includes matrix assembly, factorisation, updates and copying the five sample states; reference generation, error calculation, plotting and file output are excluded. Each configuration used one untimed warm-up and five timed runs. Error bars show the measured range. Timings depend on hardware and load, and the fastest configuration is selected only from the tested grid of step counts.
+```text
+mth321_project3_team17/
+├── run_all.py                 # Canonical single-command entry point (calls reproduce.py)
+├── reproduce.py               # Runs tests, all 1D/2D studies, plots, animations, readout
+├── demo.html                  # Offline single-file interactive 1D/2D browser lab
+├── requirements.txt           # Pinned Python 3.12 dependencies
+├── experiments/
+│   ├── heat.py                # 1D solvers (FTCS, CN, Rannacher RT1/2, RT1/4, RT2/2) + flux/curvature
+│   ├── heat_baseline.py       # Standalone standard-library FTCS reference check
+│   ├── startup_control.py     # DST-I spectral selectors (L2, H1/H2, all-outputs trajectory)
+│   ├── studies.py             # Core 1D convergence, stability, 2-mode startup, baseline cost
+│   ├── transfer.py            # 1D 81-case transfer, pulse, spike positivity, controller cost
+│   ├── trajectory_spacetime.py# 48-case trajectory counterexample, space-time plateau, Tutorial 10 B/C
+│   ├── flux_study.py          # Giles-Carter flux/curvature diagnostics, H1 transfer, regime atlas
+│   ├── heat2d.py              # 2D ADI, Rannacher-ADI, sparse CN2D, 2D DST-I controller & scaling
+│   ├── figures.py             # Publication-quality static plots and fixed-axis animations
+│   └── readout.py             # Auto-generates English results/README.md from CSV tables
+├── tests/
+│   ├── test_heat.py           # 1D solver dense-matrix & boundary unit tests
+│   ├── test_startup.py        # 1D spectral controller & pulse symmetry unit tests
+│   └── test_extensions.py     # 1D flux/trajectory, Tutorial 10 B/C, and 2D ADI/CN2D unit tests
+└── results/                   # Generated CSVs, NPZ snapshots, PNGs, GIFs, README.md, environment.json
+```
 
-## Broadband data and a tolerance-driven first interval
+**Scope limits:** The DST-I spectral controllers assume constant diffusivity ($\kappa = 1$), uniform rectangular grids, and homogeneous Dirichlet boundary conditions; variable coefficients $\kappa(x)$ or Robin/Neumann boundaries require matrix/energy stability analysis and non-Fourier error estimators.
 
-The two-mode experiment motivates a rule that reads a sampled profile without being told its modal mixture. On this uniform Dirichlet grid, the orthonormal type-I discrete sine transform produces coefficients for every grid mode. Weighting their squared errors by the grid spacing gives the full discrete squared L2 error by Parseval's identity.
+**Teammate integration slots:** This repository serves as Team 17's verified numerical core. Independent scaffold cross-validation (e.g. Week 10–12 CORE checks and backward Euler baselines) and verified higher-order/general-BC operator comparisons from sibling branches can be attached cleanly alongside `experiments/` without altering the core solver interfaces or breaking `run_all.py`.
 
-For each candidate, multiply every modal coefficient by its predicted first-interval gain minus the exact semidiscrete gain, then take the weighted L2 norm. Candidate ordering is:
+## Provenance
 
-1. Try a full CN step (one linear solve).
-2. Try two backward Euler half-steps (two solves).
-3. Try CN with 2, 4, 8, ... equal substeps of the first interval. Return the first candidate meeting the absolute tolerance. Report failure if all candidates through 4096 substeps exceed it.
-4. Advance later intervals with ordinary CN at the original step size.
-
-This is our selection rule for the uniform-grid problem. The transform, time integrators and Rannacher procedure are established methods. The cost ordering counts solves, and actual timing includes the transform and the candidate search. [Implementation](experiments/startup_control.py) · [Validation experiments](experiments/transfer.py).
-
-**Independent validation.** Three profiles, three grids (64, 128, 256 intervals) and three full steps (1/8192, 1/2048, 1/512) give 27 inputs, each evaluated at absolute tolerances 0.0025, 0.01 and 0.04. The controller only sees the input, step and tolerance. Its prediction and the measured result are compared with SciPy’s sparse matrix exponential action on the independently assembled tridiagonal operator. A separate small dense matrix exponential test checks an irregular input. A discrepancy above 2e-11 or a missed target fails reproduction. Every case also records the error after ordinary CN continuation to T = 1/128. That terminal error is an observation, outside the first-interval guarantee. [81 test cases](results/transfer.csv).
-
-**Physical fidelity.** The square pulse fills 3/8 < x < 5/8. Integrating the sine basis over this interval gives coefficient 2[cos(3πk/8) − cos(5πk/8)]/(πk). At positive output times we use 128 terms, bound the omitted tail and verify the sum with 256 terms. We also record pure time error relative to the grid exponential and the spatial error of that reference. The one-cell spike provides a separate non-negativity test. The heat maximum principle preserves a nonnegative profile, while modal contractivity alone only bounds its L2 norm. [Pulse errors](results/pulse_errors.csv) · [Spike diagnostics](results/positivity.csv).
-
-**Controller cost.** Both policies evolve the same 27 inputs through their first full interval. For each tolerance we give the uniform CN comparator the smallest tested power-of-two subdivision count that meets the tolerance on every input. Its offline search is excluded. The controlled method pays for its per-input DST, gain calculation and solves. The timed region includes independent solver setup for each input in both policies; reference construction, errors, rendering and file I/O are excluded. Reported medians and ranges come from five runs after one warm-up. [All repeats, worst error and solve counts](results/controller_cost.csv).
-
-**Limits.** The decision uses constant diffusivity, a uniform grid, homogeneous Dirichlet boundaries and exact diagonalisation in sine modes. The original cost study checks five times; it can miss earlier transients. The controller targets absolute time error on the fixed grid. A continuous-PDE accuracy target, another boundary condition, additional forcing or reuse of cached factors across many inputs calls for a separate experiment. Spike width changes with grid size, so those cases test algorithm transfer and cannot be read as spatial convergence of a fixed continuous spike.
-
-## Provenance and independent checks
-
-The brief, heat problem in the course problem pack and heat scaffold motivate the setup. The startup procedure is from M. B. Giles and R. Carter, *Convergence analysis of Crank–Nicolson and Rannacher time-marching*, supplied in the course's Inspiring Materials. The mixed-mode tolerance experiment is our application of that procedure. Code and experiment design on this branch were AI-assisted. For review, [unit tests](tests/test_heat.py) recompute implicit updates using an independently assembled dense system; [the baseline](experiments/heat_baseline.py) compares a separate standard-library FTCS implementation with the continuous and discrete exact solutions. The team still needs to independently check claims, document its decisions for the Claim Audit, and record its own roles and contributions.
+Motivated by the MTH321 Project 3 Brief, Problem Pack, Tutorial 10–13 guides, and M. B. Giles & R. Carter, *Convergence analysis of Crank–Nicolson and Rannacher time-marching* (Journal of Computational Finance, 2006). Code and experimental tooling on this branch were AI-assisted and independently cross-checked via dense small-grid matrices, `expm_multiply`, `eigh_tridiagonal`, exact analytical Fourier series, and published Tutorial 10 B/C benchmarks.

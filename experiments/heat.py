@@ -27,8 +27,10 @@ def gain(method, z):
         return 1 - z
     if method == "CN":
         return (1 - z / 2) / (1 + z / 2)
-    if method == "Rannacher":
-        return (1 + z / 2)**-2  # first full interval only
+    if method in ("Rannacher", "Rannacher2x2"):
+        return (1 + z / 2)**-2
+    if method == "Rannacher4q":
+        return (1 + z / 4)**-4
     raise ValueError(method)
 
 
@@ -41,32 +43,62 @@ def amplitude(u, k):
     return 2 * np.dot(u, mode(m, k)) / m
 
 
+def flux_grid(m):
+    return (np.arange(m, dtype=float) + 0.5) / m
+
+
+def flux(u):
+    """Evaluate negative forward differences on the staggered grid."""
+    return -(len(u) + 1) * np.diff(np.r_[0.0, u, 0.0])
+
+
+def curvature(u):
+    return (len(u) + 1)**2 * np.diff(np.r_[0.0, u, 0.0], n=2)
+
+
+def h1_semi(u):
+    q = flux(u)
+    return float(np.sqrt(np.dot(q, q) / (len(u) + 1)))
+
+
+def h2_semi(u):
+    return float(l2(curvature(u)))
+
+
+def _factor(n, weight):
+    off = np.full(n - 1, -weight)
+    matrix = diags((off, np.full(n, 1 + 2*weight), off), (-1, 0, 1), format="csc")
+    return splu(matrix)
+
+
 def evolve(initial, dt, steps, method, save=()):
     """Return selected full-step states, including the final state.
 
     'Rannacher' replaces interval one with two backward Euler half-steps.
-    Sparse LU is constructed once per implicit run. No iterative tolerance.
+    'Rannacher4q' uses four quarter-steps in interval one. 'Rannacher2x2'
+    uses two half-steps in each of the first two intervals.
     """
     u = np.asarray(initial, dtype=float).copy()
     if u.ndim != 1 or not u.size or not np.isfinite(u).all():
         raise ValueError("expected a finite, nonempty interior profile")
     if not np.isfinite(dt) or dt <= 0 or not isinstance(steps, int) or steps < 1:
         raise ValueError("expected a positive step size and integer step count")
-    if method not in ("FTCS", "CN", "Rannacher"):
+    if method not in ("FTCS", "CN", "Rannacher", "Rannacher4q", "Rannacher2x2"):
         raise ValueError(method)
     wanted = set(save) | {steps}
     if any(not isinstance(i, int) or not 0 <= i <= steps for i in wanted):
         raise ValueError("snapshot index outside integration interval")
     states = {0: u.copy()} if 0 in wanted else {}
     r = dt * (len(u) + 1)**2
-    if method != "FTCS":
-        n = len(u)
-        off = np.full(n - 1, -r / 2)
-        matrix = diags((off, np.full(n, 1 + r), off), (-1, 0, 1), format="csc")
-        lu = splu(matrix)
+    if method != "FTCS" and (method != "Rannacher4q" or steps > 1):
+        lu = _factor(len(u), r / 2)
     weight = r if method == "FTCS" else r / 2
     for step in range(1, steps + 1):
-        if method == "Rannacher" and step == 1:
+        if method == "Rannacher4q" and step == 1:
+            quarter = _factor(len(u), r / 4)
+            for _ in range(4):
+                u = quarter.solve(u)
+        elif (method == "Rannacher" and step == 1) or (method == "Rannacher2x2" and step <= 2):
             u = lu.solve(lu.solve(u))
         else:
             rhs = (1 - 2 * weight) * u

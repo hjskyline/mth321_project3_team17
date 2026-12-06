@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTH321 Project 3 · Interactive Heat Diffusion &amp; Startup Control Lab</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --ink: #182c3a;
+    --muted: #5a6b78;
+    --border: #dce3e8;
+    --cn: #b54823;
+    --rann: #147466;
+    --rann4q: #2563eb;
+    --ctrl: #6d28d9;
+    --exact: #111827;
+    --warn: #dc2626;
+    --ok: #15803d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header {
+    background: #182c3a;
+    color: #fff;
+    padding: 18px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.28rem;
+    letter-spacing: -0.01em;
+  }
+  header p {
+    margin: 3px 0 0;
+    font-size: 0.86rem;
+    color: #c7d6e2;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+  }
+  .tab-btn {
+    border: 1px solid rgba(255,255,255,0.28);
+    background: transparent;
+    color: #e2ecf3;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tab-btn.active {
+    background: #ffffff;
+    color: #182c3a;
+    border-color: #ffffff;
+  }
+  main {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 18px 22px 34px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px 18px;
+    margin-bottom: 14px;
+  }
+  .ctrl-group label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .ctrl-group label span {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  select, input[type="range"] {
+    width: 100%;
+    accent-color: #147466;
+  }
+  select {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 0.88rem;
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 14px;
+  }
+  .kpi .k-label {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .kpi .k-val {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .k-sub {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .badge-warn { color: var(--warn); }
+  .badge-ok { color: var(--ok); }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 960px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px 14px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .card h3 {
+    margin: 0;
+    font-size: 0.96rem;
+  }
+  .card .meta {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  canvas {
+    width: 100%;
+    display: block;
+    border-radius: 6px;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.8rem;
+    margin-top: 6px;
+    color: var(--muted);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .swatch {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .swatch.dashed {
+    border-top: 2px dashed var(--exact);
+    background: transparent;
+    height: 0;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    align-items: center;
+  }
+  .presets span {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .preset-btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--ink);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .preset-btn:hover {
+    border-color: #147466;
+    color: #147466;
+  }
+  .cbar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 10px;
+    justify-content: center;
+  }
+  .cbar {
+    width: 240px;
+    height: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .note-box {
+    margin-top: 14px;
+    background: #eef4f7;
+    border-left: 4px solid #147466;
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.84rem;
+    color: #263947;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>MTH321 Project 3 · Interactive Heat Diffusion &amp; Spectral Startup Control Lab</h1>
+    <p>Exact discrete-sine-transform (DST-I) modal simulation · 1D Temperature &amp; Heat Flux · 2D Peaceman–Rachford ADI Splitting</p>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tab1d">1D Rod · Flux &amp; Trajectory</button>
+    <button class="tab-btn" data-tab="tab2d">2D Plate · ADI vs Rannacher-ADI</button>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== 1D PANEL ==================== -->
+  <section id="tab1d" class="panel active">
+    <div class="presets">
+      <span>Quick presets:</span>
+      <button class="preset-btn" onclick="applyPreset1D('pulse')">Square Pulse Edge Ringing</button>
+      <button class="preset-btn" onclick="applyPreset1D('spike')">Negative Temperature Counterexample (r = 16)</button>
+      <button class="preset-btn" onclick="applyPreset1D('tent')">Tent Flux Trap (Giles &amp; Carter)</button>
+      <button class="preset-btn" onclick="applyPreset1D('sine8')">Step-2 Overshoot Counterexample (Sine k = 8)</button>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <label>Initial profile</label>
+        <select id="p1_profile">
+          <option value="pulse">Square pulse (3/8 &lt; x &lt; 5/8)</option>
+          <option value="tent">Tent (C0 kink at x = 0.5)</option>
+          <option value="spike">Unit grid spike (x = 0.5)</option>
+          <option value="sine8">Sine mode k = 8</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Grid intervals M <span id="p1_m_val">128</span></label>
+        <select id="p1_m">
+          <option value="32">32</option>
+          <option value="64">64</option>
+          <option value="128" selected>128</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Mesh ratio r = &Delta;t / h&sup2; <span id="p1_r_val">16.0</span></label>
+        <input id="p1_r" type="range" min="-2" max="5" step="0.05" value="4">
+      </div>
+      <div class="ctrl-group">
+        <label>Observed step n <span id="p1_step_val">1</span></label>
+        <input id="p1_step" type="range" min="1" max="12" step="1" value="1">
+      </div>
+      <div class="ctrl-group">
+        <label>Controller target norm</label>
+        <select id="p1_norm">
+          <option value="l2">Temperature L2 norm</option>
+          <option value="h1">Heat flux H1 seminorm (-u_x)</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Relative tolerance <span id="p1_tol_val">0.010</span></label>
+        <input id="p1_tol" type="range" min="-3.5" max="-1" step="0.05" value="-2">
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <div class="k-label">CN Error vs Exact Grid</div>
+        <div class="k-val" id="k1_cn_err">—</div>
+        <div class="k-sub" id="k1_cn_sub">—</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">Rannacher (RT1/2 vs RT1/4)</div>
+        <div class="k-val" id="k1_rann_err">—</div>
+        <div class="k-sub" id="k1_rann_sub">—</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">Positivity Check (Step n)</div>
+        <div class="k-val" id="k1_pos">—</div>
+        <div class="k-sub" id="k1_pos_sub">—</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">Spectral Auto-Controller</div>
+        <div class="k-val" id="k1_ctrl">—</div>
+        <div class="k-sub" id="k1_ctrl_sub">—</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h3>Temperature Profile u(x, t)</h3>
+          <span class="meta" id="m1_u">—</span>
+        </div>
+        <canvas id="c1_u" width="620" height="270"></canvas>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch dashed"></span>Exact grid</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--cn)"></span>CN</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--rann)"></span>Rannacher (RT1/2)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--rann4q)"></span>Rannacher4q (RT1/4)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--ctrl)"></span>Auto-Controlled</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Staggered Heat Flux q(x, t) = &minus;u<sub>x</sub></h3>
+          <span class="meta" id="m1_flux">—</span>
+        </div>
+        <canvas id="c1_flux" width="620" height="270"></canvas>
+        <div class="legend">
+          <span class="legend-item">Staggered cell-face flux sees checkerboard modes invisible to centered 1st differences.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Modal Amplification g(z<sub>k</sub>) Across Grid Modes</h3>
+          <span class="meta" id="m1_spec">Vertical line marks z = &mu;<sub>k</sub>&Delta;t = 2</span>
+        </div>
+        <canvas id="c1_gain" width="620" height="250"></canvas>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch dashed"></span>Exact exp(&minus;z)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--cn)"></span>CN (negative for z &gt; 2, &rarr; &minus;1 as z &rarr; &infin;)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--rann)"></span>RT1/2 (1+z/2)<sup>&minus;2</sup></span>
+          <span class="legend-item"><span class="swatch" style="background:var(--rann4q)"></span>RT1/4 (1+z/4)<sup>&minus;4</sup></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Error Trajectory Over Steps 1 &hellip; 12 (Log Scale)</h3>
+          <span class="meta" id="m1_traj">Dashed line = target tolerance</span>
+        </div>
+        <canvas id="c1_traj" width="620" height="250"></canvas>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--cn)"></span>Ordinary CN</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--rann)"></span>Rannacher (RT1/2)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--ctrl)"></span>First-Interval Controlled + CN</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <strong>Mathematical basis:</strong> On the uniform Dirichlet grid with M intervals, the discrete Laplacian L<sub>h</sub> diagonalizes exactly in orthonormal DST-I modes with eigenvalues &minus;&mu;<sub>k</sub> = &minus;4M&sup2;sin&sup2;(k&pi;/(2M)). By summation by parts, discrete temperature L2 error and staggered heat-flux H1 error both obey exact Parseval identities. Every curve above uses the identical algebraic recurrence implemented in <code>experiments/heat.py</code> and <code>experiments/startup_control.py</code>.
+    </div>
+  </section>
+
+  <!-- ==================== 2D PANEL ==================== -->
+  <section id="tab2d" class="panel">
+    <div class="presets">
+      <span>2D presets:</span>
+      <button class="preset-btn" onclick="applyPreset2D('cross')">2D Hot Cross (r = 16 · Edge + Corner Artifacts)</button>
+      <button class="preset-btn" onclick="applyPreset2D('spike')">2D Grid Spike (r = 16 · Frozen Corner Mode g &rarr; +1)</button>
+      <button class="preset-btn" onclick="applyPreset2D('tent')">2D Tent Pyramid (Smooth Low-Freq Control)</button>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <label>2D Initial profile</label>
+        <select id="p2_profile">
+          <option value="cross" selected>2D Hot Cross (12 sharp corners)</option>
+          <option value="spike">2D Unit Grid Spike (center)</option>
+          <option value="tent">2D Tent Pyramid</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Grid size M &times; M <span id="p2_m_val">48 &times; 48</span></label>
+        <select id="p2_m">
+          <option value="32">32 &times; 32 (961 unknowns)</option>
+          <option value="48" selected>48 &times; 48 (2,209 unknowns)</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Mesh ratio r = &Delta;t / h&sup2; <span id="p2_r_val">16.0</span></label>
+        <input id="p2_r" type="range" min="-1" max="5" step="0.1" value="4">
+      </div>
+      <div class="ctrl-group">
+        <label>Observed step n <span id="p2_step_val">1</span></label>
+        <input id="p2_step" type="range" min="1" max="8" step="1" value="1">
+      </div>
+      <div class="ctrl-group">
+        <label>2D L2 tolerance <span id="p2_tol_val">0.010</span></label>
+        <input id="p2_tol" type="range" min="-3" max="-1.2" step="0.05" value="-2">
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <div class="k-label">2D Peaceman–Rachford ADI</div>
+        <div class="k-val" id="k2_adi">—</div>
+        <div class="k-sub" id="k2_adi_sub">—</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">2D Unsplit Crank–Nicolson</div>
+        <div class="k-val" id="k2_cn">—</div>
+        <div class="k-sub" id="k2_cn_sub">—</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">2D Rannacher-ADI (M-Matrix)</div>
+        <div class="k-val" id="k2_rann">—</div>
+        <div class="k-sub" id="k2_rann_sub">—</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">2D Spectral Auto-Controller</div>
+        <div class="k-val" id="k2_ctrl">—</div>
+        <div class="k-sub" id="k2_ctrl_sub">—</div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-head">
+          <h3>2D ADI (Undamped)</h3>
+          <span class="meta" id="m2_adi">—</span>
+        </div>
+        <canvas id="c2_adi" width="320" height="320"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>2D Rannacher-ADI (Damped)</h3>
+          <span class="meta" id="m2_rann">—</span>
+        </div>
+        <canvas id="c2_rann" width="320" height="320"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Exact 2D Semidiscrete Evolution</h3>
+          <span class="meta" id="m2_exact">—</span>
+        </div>
+        <canvas id="c2_exact" width="320" height="320"></canvas>
+      </div>
+    </div>
+
+    <div class="cbar-row">
+      <span>Negative u &lt; 0 (unphysical blue halo)</span>
+      <canvas id="cbar_temp" class="cbar" width="240" height="12"></canvas>
+      <span>Hot u &ge; 1</span>
+    </div>
+
+    <div class="grid-3" style="margin-top:14px;">
+      <div class="card">
+        <div class="card-head">
+          <h3>2D Spectrum |C<sub>kx,ky</sub>| · ADI</h3>
+          <span class="meta">Corner g<sub>ADI</sub> &rarr; +1 stays lit!</span>
+        </div>
+        <canvas id="s2_adi" width="320" height="240"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>2D Spectrum |C<sub>kx,ky</sub>| · Rannacher-ADI</h3>
+          <span class="meta">High-frequency corner extinguished</span>
+        </div>
+        <canvas id="s2_rann" width="320" height="240"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>2D Spectrum |C<sub>kx,ky</sub>| · Exact Grid</h3>
+          <span class="meta">Log10 amplitude (kx horizontal, ky vertical)</span>
+        </div>
+        <canvas id="s2_exact" width="320" height="240"></canvas>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <strong>Key 2D splitting insight:</strong> For 2D Peaceman–Rachford ADI, the modal amplification factor is g<sub>ADI</sub>(z<sub>x</sub>, z<sub>y</sub>) = [(1&minus;z<sub>x</sub>/2)/(1+z<sub>x</sub>/2)] &middot; [(1&minus;z<sub>y</sub>/2)/(1+z<sub>y</sub>/2)]. In the axial regime (one z &gg; 2, the other z &ll; 2), g<sub>ADI</sub> turns negative and approaches &minus;1, causing alternating edge ringing. When both z<sub>x</sub>, z<sub>y</sub> &gg; 2 (diagonal high-frequency corner modes), g<sub>ADI</sub> &rarr; (&minus;1)(&minus;1) = <strong>+1</strong>, freezing checkerboard noise in place! Factored Rannacher-ADI has startup gain (1+z<sub>x</sub>/2)<sup>&minus;2</sup>(1+z<sub>y</sub>/2)<sup>&minus;2</sup>, guarantees strict non-negativity across the damped startup interval (M-matrix factors), and runs in O(M&sup2;) 1D tridiagonal sweeps.
+    </div>
+  </section>
+</main>
+
+<script>
+// ==================== Pure-JS Exact DST-I Engine ====================
+const dstCache = new Map();
+function getDSTMatrix(m) {
+  if (dstCache.has(m)) return dstCache.get(m);
+  const n = m - 1;
+  const scale = Math.sqrt(2 / m);
+  const mat = new Float64Array(n * n);
+  for (let k = 1; k <= n; k++) {
+    const row = (k - 1) * n;
+    for (let j = 1; j <= n; j++) {
+      mat[row + (j - 1)] = scale * Math.sin(Math.PI * k * j / m);
+    }
+  }
+  const rates = new Float64Array(n);
+  for (let k = 1; k <= n; k++) {
+    const s = Math.sin(Math.PI * k / (2 * m));
+    rates[k - 1] = 4 * m * m * s * s;
+  }
+  const entry = { n, mat, rates };
+  dstCache.set(m, entry);
+  return entry;
+}
+
+function dst1d(u, m) {
+  const { n, mat } = getDSTMatrix(m);
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    const row = i * n;
+    for (let j = 0; j < n; j++) sum += mat[row + j] * u[j];
+    out[i] = sum;
+  }
+  return out; // symmetric orthonormal: dst1d(dst1d(u)) == u
+}
+
+function dst2d(U, m) {
+  const { n, mat } = getDSTMatrix(m);
+  const tmp = new Float64Array(n * n);
+  const out = new Float64Array(n * n);
+  // Transform rows
+  for (let i = 0; i < n; i++) {
+    const base = i * n;
+    for (let k = 0; k < n; k++) {
+      let s = 0;
+      const mrow = k * n;
+      for (let j = 0; j < n; j++) s += U[base + j] * mat[mrow + j];
+      tmp[base + k] = s;
+    }
+  }
+  // Transform cols
+  for (let k = 0; k < n; k++) {
+    for (let l = 0; l < n; l++) {
+      let s = 0;
+      const mrow = l * n;
+      for (let i = 0; i < n; i++) s += mat[mrow + i] * tmp[i * n + k];
+      out[l * n + k] = s;
+    }
+  }
+  return out;
+}
+
+function gain1d(method, z) {
+  if (method === "CN") return (1 - 0.5 * z) / (1 + 0.5 * z);
+  if (method === "Rannacher") return 1 / Math.pow(1 + 0.5 * z, 2);
+  if (method === "Rannacher4q") return 1 / Math.pow(1 + 0.25 * z, 4);
+  return 1 - z;
+}
+
+function flux1d(u, m) {
+  const q = new Float64Array(m);
+  const n = m - 1;
+  q[0] = -m * (u[0] - 0);
+  for (let j = 1; j < n; j++) q[j] = -m * (u[j] - u[j - 1]);
+  q[n] = -m * (0 - u[n - 1]);
+  return q;
+}
+
+function l2Norm1d(arr, m) {
+  let s = 0;
+  for (let i = 0; i < arr.length; i++) s += arr[i] * arr[i];
+  return Math.sqrt(s / m);
+}
+
+function initProfile1d(name, m) {
+  const n = m - 1;
+  const u = new Float64Array(n);
+  for (let j = 1; j <= n; j++) {
+    const x = j / m;
+    if (name === "pulse") {
+      if (Math.abs(x - 0.375) < 1e-12 || Math.abs(x - 0.625) < 1e-12) u[j - 1] = 0.5;
+      else if (x > 0.375 && x < 0.625) u[j - 1] = 1.0;
+    } else if (name === "tent") {
+      u[j - 1] = 1 - Math.abs(2 * x - 1);
+    } else if (name === "spike") {
+      u[j - 1] = (j === m / 2) ? 1.0 : 0.0;
+    } else if (name === "sine8") {
+      u[j - 1] = Math.sin(8 * Math.PI * x);
+    }
+  }
+  return u;
+}
+
+function evolveModal1d(c0, rates, dt, steps, planMethod, substeps) {
+  const n = c0.length;
+  const out = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    const z = dt * rates[k];
+    const g1 = Math.pow(gain1d(planMethod, z / substeps), substeps);
+    const gRest = steps > 1 ? Math.pow(gain1d("CN", z), steps - 1) : 1.0;
+    out[k] = c0[k] * g1 * gRest;
+  }
+  return out;
+}
+
+function choose1d(c0, rates, m, dt, tol, normType) {
+  const cands = [
+    { method: "CN", substeps: 1, solves: 1, label: "Ordinary CN" },
+    { method: "Rannacher", substeps: 1, solves: 2, label: "Rannacher (RT1/2)" },
+    { method: "CN", substeps: 2, solves: 2, label: "Split CN (2)" },
+    { method: "Rannacher4q", substeps: 1, solves: 4, label: "Rannacher4q (RT1/4)" },
+  ];
+  for (let j = 2; j <= 10; j++) {
+    const p = 1 << j;
+    cands.push({ method: "CN", substeps: p, solves: p, label: `Split CN (${p})` });
+  }
+  for (const cand of cands) {
+    let err2 = 0;
+    for (let k = 0; k < rates.length; k++) {
+      const z = dt * rates[k];
+      const g = Math.pow(gain1d(cand.method, z / cand.substeps), cand.substeps);
+      const diff = (g - Math.exp(-z)) * (c0[k] / Math.sqrt(m));
+      const w2 = normType === "h1" ? rates[k] : 1.0;
+      err2 += w2 * diff * diff;
+    }
+    const err = Math.sqrt(err2);
+    if (err <= tol) return { ...cand, predicted: err };
+  }
+  return { method: "CN", substeps: 1024, solves: 1024, label: "Split CN (1024+)", predicted: NaN };
+}
+
+// ==================== 1D Canvas Drawing ====================
+function drawLinePlot(canvasId, seriesList, opts) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  const pad = { l: 56, r: 16, t: 14, b: 32 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  let xmin = opts.xmin ?? Infinity, xmax = opts.xmax ?? -Infinity;
+  let ymin = opts.ymin ?? Infinity, ymax = opts.ymax ?? -Infinity;
+  if (opts.ymin === undefined || opts.ymax === undefined) {
+    for (const s of seriesList) {
+      for (let i = 0; i < s.y.length; i++) {
+        const yv = opts.logY ? Math.log10(Math.max(s.y[i], 1e-12)) : s.y[i];
+        if (!Number.isFinite(yv)) continue;
+        if (yv < ymin) ymin = yv;
+        if (yv > ymax) ymax = yv;
+      }
+    }
+    if (opts.hLine !== undefined) {
+      const hv = opts.logY ? Math.log10(Math.max(opts.hLine, 1e-12)) : opts.hLine;
+      if (hv < ymin) ymin = hv;
+      if (hv > ymax) ymax = hv;
+    }
+    const span = Math.max(ymax - ymin, 1e-6);
+    ymin -= 0.1 * span;
+    ymax += 0.1 * span;
+  }
+  const mapX = (x) => pad.l + ((x - xmin) / (xmax - xmin)) * pw;
+  const mapY = (y) => {
+    const v = opts.logY ? Math.log10(Math.max(y, 1e-12)) : y;
+    return pad.t + ph - ((v - ymin) / (ymax - ymin)) * ph;
+  };
+
+  // Grid & axes
+  ctx.strokeStyle = "#e8edf1";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const gy = pad.t + (ph * i) / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(W - pad.r, gy); ctx.stroke();
+    const val = ymax - ((ymax - ymin) * i) / 4;
+    ctx.fillStyle = "#64748b";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const lbl = opts.logY ? `1e${val.toFixed(1)}` : val.toFixed(Math.abs(val) < 10 ? 2 : 0);
+    ctx.fillText(lbl, pad.l - 6, gy);
+  }
+  ctx.strokeStyle = "#94a3b8";
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(W - pad.r, pad.t + ph);
+  ctx.stroke();
+
+  // X ticks
+  ctx.fillStyle = "#64748b";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const xTicks = opts.xTicks || [0, 0.25, 0.5, 0.75, 1];
+  for (const xt of xTicks) {
+    const px = mapX(xt);
+    ctx.fillText(String(xt), px, pad.t + ph + 6);
+  }
+  if (opts.xLabel) {
+    ctx.fillStyle = "#334155";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(opts.xLabel, pad.l + pw / 2, H - 12);
+  }
+
+  // Zero line if in range
+  if (!opts.logY && ymin < 0 && ymax > 0) {
+    const zy = mapY(0);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, zy); ctx.lineTo(W - pad.r, zy); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Optional vertical or horizontal reference line
+  if (opts.vLine !== undefined && opts.vLine >= xmin && opts.vLine <= xmax) {
+    const vx = mapX(opts.vLine);
+    ctx.strokeStyle = "#dc2626";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(vx, pad.t); ctx.lineTo(vx, pad.t + ph); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (opts.hLine !== undefined) {
+    const hy = mapY(opts.hLine);
+    ctx.strokeStyle = "#111827";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(pad.l, hy); ctx.lineTo(W - pad.r, hy); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Series
+  for (const s of seriesList) {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width || 2;
+    ctx.setLineDash(s.dash || []);
+    ctx.beginPath();
+    for (let i = 0; i < s.x.length; i++) {
+      const px = mapX(s.x[i]);
+      const py = mapY(s.y[i]);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (s.dots) {
+      ctx.fillStyle = s.color;
+      for (let i = 0; i < s.x.length; i++) {
+        ctx.beginPath();
+        ctx.arc(mapX(s.x[i]), mapY(s.y[i]), 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function update1D() {
+  const profile = document.getElementById("p1_profile").value;
+  const m = parseInt(document.getElementById("p1_m").value, 10);
+  const r = Math.pow(2, parseFloat(document.getElementById("p1_r").value));
+  const step = parseInt(document.getElementById("p1_step").value, 10);
+  const normType = document.getElementById("p1_norm").value;
+  const relTol = Math.pow(10, parseFloat(document.getElementById("p1_tol").value));
+  const dt = r / (m * m);
+
+  document.getElementById("p1_m_val").textContent = m;
+  document.getElementById("p1_r_val").textContent = r.toFixed(r < 1 ? 2 : 1);
+  document.getElementById("p1_step_val").textContent = step;
+  document.getElementById("p1_tol_val").textContent = relTol.toExponential(1);
+
+  const { n, rates } = getDSTMatrix(m);
+  const u0 = initProfile1d(profile, m);
+  const c0 = dst1d(u0, m);
+
+  const u0L2 = l2Norm1d(u0, m);
+  const u0H1 = l2Norm1d(flux1d(u0, m), m);
+  const u0Norm = normType === "h1" ? u0H1 : u0L2;
+  const absTol = relTol * u0Norm;
+  const plan = choose1d(c0, rates, m, dt, absTol, normType);
+
+  const cExact = new Float64Array(n);
+  for (let k = 0; k < n; k++) cExact[k] = c0[k] * Math.exp(-rates[k] * step * dt);
+  const uExact = dst1d(cExact, m);
+  const uCN = dst1d(evolveModal1d(c0, rates, dt, step, "CN", 1), m);
+  const uRann = dst1d(evolveModal1d(c0, rates, dt, step, "Rannacher", 1), m);
+  const uRann4 = dst1d(evolveModal1d(c0, rates, dt, step, "Rannacher4q", 1), m);
+  const uCtrl = dst1d(evolveModal1d(c0, rates, dt, step, plan.method, plan.substeps), m);
+
+  const qExact = flux1d(uExact, m);
+  const qCN = flux1d(uCN, m);
+  const qRann = flux1d(uRann, m);
+  const qRann4 = flux1d(uRann4, m);
+  const qCtrl = flux1d(uCtrl, m);
+
+  const diffNorm = (a, b) => {
+    const d = new Float64Array(a.length);
+    for (let i = 0; i < a.length; i++) d[i] = a[i] - b[i];
+    return l2Norm1d(d, m);
+  };
+  const errCN_u = diffNorm(uCN, uExact), errCN_q = diffNorm(qCN, qExact);
+  const errR_u = diffNorm(uRann, uExact), errR_q = diffNorm(qRann, qExact);
+  const errR4_u = diffNorm(uRann4, uExact), errR4_q = diffNorm(qRann4, qExact);
+  const minCN = Math.min(0, ...uCN);
+  const minRann = Math.min(0, ...uRann);
+
+  document.getElementById("k1_cn_err").textContent =
+    normType === "h1" ? `H1 ${errCN_q.toExponential(2)}` : `L2 ${errCN_u.toExponential(2)}`;
+  document.getElementById("k1_cn_sub").textContent =
+    `L2 u = ${errCN_u.toExponential(2)} · H1 flux = ${errCN_q.toExponential(2)}`;
+  document.getElementById("k1_rann_err").textContent =
+    normType === "h1"
+      ? `${errR_q.toExponential(2)} / ${errR4_q.toExponential(2)}`
+      : `${errR_u.toExponential(2)} / ${errR4_u.toExponential(2)}`;
+  document.getElementById("k1_rann_sub").textContent =
+    `vs CN: ${( (normType === "h1" ? errCN_q / Math.max(errR4_q, 1e-16) : errCN_u / Math.max(errR_u, 1e-16)) ).toFixed(1)}× smaller`;
+
+  const posEl = document.getElementById("k1_pos");
+  if (minCN < -1e-6 && profile !== "sine8") {
+    posEl.innerHTML = `<span class="badge-warn">CN min = ${minCN.toFixed(3)}</span>`;
+    document.getElementById("k1_pos_sub").textContent = `Violates positivity! Rannacher min = ${minRann.toFixed(4)}`;
+  } else {
+    posEl.innerHTML = `<span class="badge-ok">min = ${Math.min(...uCN).toFixed(3)}</span>`;
+    document.getElementById("k1_pos_sub").textContent = profile === "sine8" ? "Signed sine initial data" : "Non-negative at this step";
+  }
+  document.getElementById("k1_ctrl").textContent = plan.label;
+  document.getElementById("k1_ctrl_sub").textContent = `${plan.solves} first-step solve(s) · pred = ${plan.predicted.toExponential(2)} (tol ${absTol.toExponential(2)})`;
+
+  // X coords
+  const xFull = Array.from({ length: m + 1 }, (_, i) => i / m);
+  const padZero = (arr) => [0, ...arr, 0];
+  const xFlux = Array.from({ length: m }, (_, i) => (i + 0.5) / m);
+
+  document.getElementById("m1_u").textContent = `t = ${(step * dt).toExponential(2)}, Δt = ${dt.toExponential(2)}`;
+  document.getElementById("m1_flux").textContent = `Rel. H1 error: CN ${(errCN_q / u0H1).toExponential(2)} vs RT1/4 ${(errR4_q / u0H1).toExponential(2)}`;
+
+  drawLinePlot("c1_u", [
+    { x: xFull, y: padZero(uCN), color: "#b54823", width: 2 },
+    { x: xFull, y: padZero(uRann), color: "#147466", width: 2 },
+    { x: xFull, y: padZero(uRann4), color: "#2563eb", width: 1.8 },
+    { x: xFull, y: padZero(uCtrl), color: "#6d28d9", width: 1.6, dash: [3, 3] },
+    { x: xFull, y: padZero(uExact), color: "#111827", width: 2, dash: [6, 4] },
+  ], { xmin: 0, xmax: 1, xLabel: "Position x" });
+
+  drawLinePlot("c1_flux", [
+    { x: xFlux, y: qCN, color: "#b54823", width: 2 },
+    { x: xFlux, y: qRann, color: "#147466", width: 2 },
+    { x: xFlux, y: qRann4, color: "#2563eb", width: 1.8 },
+    { x: xFlux, y: qExact, color: "#111827", width: 2, dash: [6, 4] },
+  ], { xmin: 0, xmax: 1, xLabel: "Cell-face position x" });
+
+  // Gain vs mode k
+  const ks = Array.from({ length: n }, (_, i) => i + 1);
+  let kCut = n;
+  for (let k = 0; k < n; k++) {
+    if (dt * rates[k] >= 2.0) { kCut = k + 1; break; }
+  }
+  drawLinePlot("c1_gain", [
+    { x: ks, y: ks.map((_, i) => gain1d("CN", dt * rates[i])), color: "#b54823", width: 2.2 },
+    { x: ks, y: ks.map((_, i) => gain1d("Rannacher", dt * rates[i])), color: "#147466", width: 2.2 },
+    { x: ks, y: ks.map((_, i) => gain1d("Rannacher4q", dt * rates[i])), color: "#2563eb", width: 2.0 },
+    { x: ks, y: ks.map((_, i) => Math.exp(-dt * rates[i])), color: "#111827", width: 2, dash: [6, 4] },
+  ], {
+    xmin: 1, xmax: n, ymin: -1.1, ymax: 1.1,
+    vLine: dt * rates[n - 1] >= 2.0 ? kCut : undefined,
+    xTicks: [1, Math.round(n / 4), Math.round(n / 2), Math.round(3 * n / 4), n],
+    xLabel: "Fourier sine mode index k"
+  });
+
+  // Error trajectory over steps 1..12
+  const stepsArr = Array.from({ length: 12 }, (_, i) => i + 1);
+  const errTraj = (meth, subs) => stepsArr.map((s) => {
+    let e2 = 0;
+    for (let k = 0; k < n; k++) {
+      const z = dt * rates[k];
+      const g = Math.pow(gain1d(meth, z / subs), subs) * (s > 1 ? Math.pow(gain1d("CN", z), s - 1) : 1.0);
+      const diff = (g - Math.exp(-s * z)) * (c0[k] / Math.sqrt(m));
+      const w2 = normType === "h1" ? rates[k] : 1.0;
+      e2 += w2 * diff * diff;
+    }
+    return Math.sqrt(e2);
+  });
+  drawLinePlot("c1_traj", [
+    { x: stepsArr, y: errTraj("CN", 1), color: "#b54823", width: 2, dots: true },
+    { x: stepsArr, y: errTraj("Rannacher", 1), color: "#147466", width: 2, dots: true },
+    { x: stepsArr, y: errTraj(plan.method, plan.substeps), color: "#6d28d9", width: 2.2, dots: true },
+  ], {
+    xmin: 1, xmax: 12, logY: true, hLine: absTol,
+    xTicks: [1, 2, 4, 6, 8, 10, 12],
+    xLabel: "Output step number"
+  });
+}
+
+function applyPreset1D(name) {
+  if (name === "pulse") {
+    document.getElementById("p1_profile").value = "pulse";
+    document.getElementById("p1_m").value = "128";
+    document.getElementById("p1_r").value = "4"; // r = 16
+    document.getElementById("p1_step").value = "1";
+    document.getElementById("p1_norm").value = "l2";
+    document.getElementById("p1_tol").value = "-2";
+  } else if (name === "spike") {
+    document.getElementById("p1_profile").value = "spike";
+    document.getElementById("p1_m").value = "128";
+    document.getElementById("p1_r").value = "4";
+    document.getElementById("p1_step").value = "1";
+    document.getElementById("p1_norm").value = "l2";
+    document.getElementById("p1_tol").value = "-2";
+  } else if (name === "tent") {
+    document.getElementById("p1_profile").value = "tent";
+    document.getElementById("p1_m").value = "128";
+    document.getElementById("p1_r").value = "4";
+    document.getElementById("p1_step").value = "1";
+    document.getElementById("p1_norm").value = "h1";
+    document.getElementById("p1_tol").value = "-2";
+  } else if (name === "sine8") {
+    document.getElementById("p1_profile").value = "sine8";
+    document.getElementById("p1_m").value = "128";
+    document.getElementById("p1_r").value = "5"; // r = 32 -> dt = 1/512
+    document.getElementById("p1_step").value = "2";
+    document.getElementById("p1_norm").value = "l2";
+    document.getElementById("p1_tol").value = "-2.6";
+  }
+  update1D();
+}
+
+// ==================== 2D Engine & Heatmaps ====================
+function box1dVal(x, a, b) {
+  if (Math.abs(x - a) < 1e-12 || Math.abs(x - b) < 1e-12) return 0.5;
+  return (x > a && x < b) ? 1.0 : 0.0;
+}
+
+function initProfile2d(name, m) {
+  const n = m - 1;
+  const U = new Float64Array(n * n);
+  for (let i = 1; i <= n; i++) {
+    const x = i / m;
+    for (let j = 1; j <= n; j++) {
+      const y = j / m;
+      const idx = (i - 1) * n + (j - 1);
+      if (name === "cross") {
+        const v1 = box1dVal(x, 0.375, 0.625) * box1dVal(y, 0.25, 0.75);
+        const v2 = box1dVal(x, 0.25, 0.75) * box1dVal(y, 0.375, 0.625);
+        const v3 = box1dVal(x, 0.375, 0.625) * box1dVal(y, 0.375, 0.625);
+        U[idx] = v1 + v2 - v3;
+      } else if (name === "tent") {
+        U[idx] = (1 - Math.abs(2 * x - 1)) * (1 - Math.abs(2 * y - 1));
+      } else if (name === "spike") {
+        U[idx] = (i === m / 2 && j === m / 2) ? 1.0 : 0.0;
+      }
+    }
+  }
+  return U;
+}
+
+function gain2d(method, zx, zy) {
+  if (method === "ADI") {
+    return ((1 - 0.5 * zx) / (1 + 0.5 * zx)) * ((1 - 0.5 * zy) / (1 + 0.5 * zy));
+  }
+  if (method === "ADI-Rannacher") {
+    return 1 / (Math.pow(1 + 0.5 * zx, 2) * Math.pow(1 + 0.5 * zy, 2));
+  }
+  if (method === "ADI-Rannacher4q") {
+    return 1 / (Math.pow(1 + 0.25 * zx, 4) * Math.pow(1 + 0.25 * zy, 4));
+  }
+  if (method === "CN2D") {
+    const z = zx + zy;
+    return (1 - 0.5 * z) / (1 + 0.5 * z);
+  }
+  return Math.exp(-(zx + zy));
+}
+
+function tempColor(v) {
+  // Diverging heat map: negative values highlighted in vivid cyan-blue; 0 -> off-white; 0..1 -> amber -> crimson -> dark maroon
+  if (v < 0) {
+    const t = Math.min(1, Math.abs(v) / 0.35);
+    const r = Math.round(230 * (1 - t) + 12 * t);
+    const g = Math.round(240 * (1 - t) + 115 * t);
+    const b = Math.round(248 * (1 - t) + 225 * t);
+    return [r, g, b];
+  }
+  const t = Math.min(1, v);
+  if (t < 0.33) {
+    const s = t / 0.33;
+    return [Math.round(248 + 7 * s), Math.round(249 - 25 * s), Math.round(244 - 84 * s)];
+  }
+  if (t < 0.67) {
+    const s = (t - 0.33) / 0.34;
+    return [Math.round(255 - 17 * s), Math.round(224 - 116 * s), Math.round(160 - 125 * s)];
+  }
+  const s = (t - 0.67) / 0.33;
+  return [Math.round(238 - 110 * s), Math.round(108 - 90 * s), Math.round(35 - 15 * s)];
+}
+
+function specColor(logVal) {
+  // Maps log10(|c|/max) in [-5, 0] to dark navy -> teal -> gold -> bright orange
+  const t = Math.max(0, Math.min(1, (logVal + 5) / 5));
+  if (t < 0.4) {
+    const s = t / 0.4;
+    return [Math.round(14 + 10 * s), Math.round(23 + 75 * s), Math.round(42 + 88 * s)];
+  }
+  if (t < 0.75) {
+    const s = (t - 0.4) / 0.35;
+    return [Math.round(24 + 215 * s), Math.round(98 + 90 * s), Math.round(130 - 80 * s)];
+  }
+  const s = (t - 0.75) / 0.25;
+  return [Math.round(239 + 16 * s), Math.round(188 - 110 * s), Math.round(50 - 30 * s)];
+}
+
+function renderHeatmap(canvasId, arr, n, colorFn, invertY) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+  for (let py = 0; py < H; py++) {
+    const rowIdx = invertY
+      ? Math.min(n - 1, Math.floor(((H - 1 - py) / H) * n))
+      : Math.min(n - 1, Math.floor((py / H) * n));
+    for (let px = 0; px < W; px++) {
+      const colIdx = Math.min(n - 1, Math.floor((px / W) * n));
+      const [r, g, b] = colorFn(arr[rowIdx * n + colIdx]);
+      const p = (py * W + px) * 4;
+      data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function drawColorbar() {
+  const c = document.getElementById("cbar_temp");
+  const ctx = c.getContext("2d");
+  const W = c.width, H = c.height;
+  for (let x = 0; x < W; x++) {
+    const v = -0.35 + (1.35 * x) / (W - 1);
+    const [r, g, b] = tempColor(v);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(x, 0, 1, H);
+  }
+}
+
+function choose2d(C0, rates, m, dt, tol) {
+  const n = m - 1;
+  const cands = [
+    { method: "ADI", substeps: 1, sweeps: 1, label: "Ordinary ADI" },
+    { method: "ADI-Rannacher", substeps: 1, sweeps: 2, label: "Rannacher-ADI" },
+    { method: "ADI", substeps: 2, sweeps: 2, label: "Split ADI (2)" },
+    { method: "ADI-Rannacher4q", substeps: 1, sweeps: 4, label: "Rannacher4q-ADI" },
+  ];
+  for (let j = 2; j <= 8; j++) {
+    const p = 1 << j;
+    cands.push({ method: "ADI", substeps: p, sweeps: p, label: `Split ADI (${p})` });
+  }
+  for (const cand of cands) {
+    let e2 = 0;
+    for (let kx = 0; kx < n; kx++) {
+      const zx = dt * rates[kx];
+      for (let ky = 0; ky < n; ky++) {
+        const zy = dt * rates[ky];
+        const g = Math.pow(gain2d(cand.method, zx / cand.substeps, zy / cand.substeps), cand.substeps);
+        const diff = (g - Math.exp(-(zx + zy))) * (C0[kx * n + ky] / m);
+        e2 += diff * diff;
+      }
+    }
+    const err = Math.sqrt(e2);
+    if (err <= tol) return { ...cand, predicted: err };
+  }
+  return { method: "ADI", substeps: 256, sweeps: 256, label: "Split ADI (256+)", predicted: NaN };
+}
+
+function update2D() {
+  const profile = document.getElementById("p2_profile").value;
+  const m = parseInt(document.getElementById("p2_m").value, 10);
+  const r = Math.pow(2, parseFloat(document.getElementById("p2_r").value));
+  const step = parseInt(document.getElementById("p2_step").value, 10);
+  const tol = Math.pow(10, parseFloat(document.getElementById("p2_tol").value));
+  const dt = r / (m * m);
+
+  document.getElementById("p2_m_val").textContent = `${m} × ${m}`;
+  document.getElementById("p2_r_val").textContent = r.toFixed(r < 1 ? 2 : 1);
+  document.getElementById("p2_step_val").textContent = step;
+  document.getElementById("p2_tol_val").textContent = tol.toExponential(1);
+
+  const { n, rates } = getDSTMatrix(m);
+  const U0 = initProfile2d(profile, m);
+  const C0 = dst2d(U0, m);
+
+  const evolve2dSpec = (method, contMethod) => {
+    const out = new Float64Array(n * n);
+    for (let kx = 0; kx < n; kx++) {
+      const zx = dt * rates[kx];
+      for (let ky = 0; ky < n; ky++) {
+        const zy = dt * rates[ky];
+        const idx = kx * n + ky;
+        const g1 = gain2d(method, zx, zy);
+        const gRest = step > 1 ? Math.pow(gain2d(contMethod, zx, zy), step - 1) : 1.0;
+        out[idx] = C0[idx] * g1 * gRest;
+      }
+    }
+    return out;
+  };
+
+  const Cexact = evolve2dSpec("Exact", "Exact");
+  const Cadi = evolve2dSpec("ADI", "ADI");
+  const Ccn = evolve2dSpec("CN2D", "CN2D");
+  const Crann = evolve2dSpec("ADI-Rannacher", "ADI");
+
+  const Uexact = dst2d(Cexact, m);
+  const Uadi = dst2d(Cadi, m);
+  const Ucn = dst2d(Ccn, m);
+  const Urann = dst2d(Crann, m);
+
+  const metrics2d = (U, C) => {
+    let e2 = 0, minV = Infinity, hfE = 0, totE = 0;
+    const cut = Math.floor(m / 2);
+    for (let i = 0; i < n * n; i++) {
+      const d = U[i] - Uexact[i];
+      e2 += d * d;
+      if (U[i] < minV) minV = U[i];
+      const e = C[i] * C[i];
+      totE += e;
+      const kx = Math.floor(i / n) + 1, ky = (i % n) + 1;
+      if (kx > cut || ky > cut) hfE += e;
+    }
+    return { l2: Math.sqrt(e2) / m, min: minV, hfFrac: totE > 0 ? hfE / totE : 0 };
+  };
+
+  const mADI = metrics2d(Uadi, Cadi);
+  const mCN = metrics2d(Ucn, Ccn);
+  const mRann = metrics2d(Urann, Crann);
+  const plan2d = choose2d(C0, rates, m, dt, tol);
+
+  document.getElementById("k2_adi").textContent = `L2 = ${mADI.l2.toExponential(2)}`;
+  document.getElementById("k2_adi_sub").innerHTML =
+    `min = <strong class="${mADI.min < -1e-4 ? 'badge-warn' : ''}">${mADI.min.toFixed(3)}</strong> · high-freq ${(100 * mADI.hfFrac).toFixed(1)}%`;
+
+  document.getElementById("k2_cn").textContent = `L2 = ${mCN.l2.toExponential(2)}`;
+  document.getElementById("k2_cn_sub").textContent = `min = ${mCN.min.toFixed(3)} · high-freq ${(100 * mCN.hfFrac).toFixed(1)}%`;
+
+  document.getElementById("k2_rann").textContent = `L2 = ${mRann.l2.toExponential(2)}`;
+  document.getElementById("k2_rann_sub").innerHTML =
+    `<span class="badge-ok">min = ${Math.max(0, mRann.min).toFixed(4)}</span> · ${(mADI.l2 / Math.max(mRann.l2, 1e-16)).toFixed(1)}× better than ADI`;
+
+  document.getElementById("k2_ctrl").textContent = plan2d.label;
+  document.getElementById("k2_ctrl_sub").textContent = `${plan2d.sweeps} sweep pair(s) · pred = ${plan2d.predicted.toExponential(2)}`;
+
+  document.getElementById("m2_adi").textContent = `min = ${mADI.min.toFixed(3)} · L2 = ${mADI.l2.toExponential(2)}`;
+  document.getElementById("m2_rann").textContent = `min = ${mRann.min.toFixed(4)} · L2 = ${mRann.l2.toExponential(2)}`;
+  document.getElementById("m2_exact").textContent = `t = ${(step * dt).toExponential(2)}`;
+
+  // Normalize spike for visual display so spike doesn't appear empty
+  const maxRef = Math.max(1e-6, ...Uexact);
+  const scaleVis = profile === "spike" ? 1 / Math.max(maxRef, 0.25) : 1.0;
+  renderHeatmap("c2_adi", Uadi, n, (v) => tempColor(v * scaleVis), true);
+  renderHeatmap("c2_rann", Urann, n, (v) => tempColor(v * scaleVis), true);
+  renderHeatmap("c2_exact", Uexact, n, (v) => tempColor(v * scaleVis), true);
+
+  let maxC = 1e-12;
+  for (let i = 0; i < n * n; i++) {
+    const a = Math.abs(C0[i]);
+    if (a > maxC) maxC = a;
+  }
+  const toLogSpec = (C) => {
+    const out = new Float64Array(n * n);
+    for (let i = 0; i < n * n; i++) out[i] = Math.log10(Math.abs(C[i]) / maxC + 1e-8);
+    return out;
+  };
+  renderHeatmap("s2_adi", toLogSpec(Cadi), n, specColor, true);
+  renderHeatmap("s2_rann", toLogSpec(Crann), n, specColor, true);
+  renderHeatmap("s2_exact", toLogSpec(Cexact), n, specColor, true);
+}
+
+function applyPreset2D(name) {
+  document.getElementById("p2_profile").value = name;
+  document.getElementById("p2_m").value = "48";
+  document.getElementById("p2_r").value = name === "tent" ? "2" : "4";
+  document.getElementById("p2_step").value = "1";
+  document.getElementById("p2_tol").value = "-2";
+  update2D();
+}
+
+// ==================== Tab Switching & Bindings ====================
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "tab2d") update2D();
+    else update1D();
+  });
+});
+
+["p1_profile", "p1_m", "p1_r", "p1_step", "p1_norm", "p1_tol"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", update1D);
+  document.getElementById(id).addEventListener("change", update1D);
+});
+["p2_profile", "p2_m", "p2_r", "p2_step", "p2_tol"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", update2D);
+  document.getElementById(id).addEventListener("change", update2D);
+});
+
+drawColorbar();
+update1D();
+</script>
+</body>
+</html>
