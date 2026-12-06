@@ -64,7 +64,7 @@ def amplitude(u, k):
     return 2 * np.dot(u, mode(m, k)) / m
 
 
-def evolve(initial, dt, steps, method, save=()):
+def evolve(initial, dt, steps, method, save=(), dense=False):
     """Return selected full-step states, including the final state.
 
     'Rannacher' replaces interval one with two backward Euler half-steps.
@@ -97,6 +97,7 @@ def evolve(initial, dt, steps, method, save=()):
         fun,
         (0.0, dt * steps),
         initial,
+        dense_output=dense,
         num_steps=steps,
         **(
             dict(method=FixedStepRK3)
@@ -119,5 +120,6 @@ def evolve(initial, dt, steps, method, save=()):
             )
         )
     )
+    if dense: return soln
     ret = {i: soln.y.T[i] for i in wanted}
     return ret

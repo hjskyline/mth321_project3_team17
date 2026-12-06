@@ -294,4 +294,6 @@ class FixedStepTheta(FixedStepRK1):
             y_new = self.solve_lu(LU, y + (1.0 - theta) * h * f)
 
         f_new = self.fun(t_new, y_new)
+        self.K[0, :] = f
+        self.K[1, :] = f_new
         return y_new, f_new
