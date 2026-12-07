@@ -7,7 +7,7 @@ import numpy as np
 
 from .heat import amplitude, evolve, gain, l2, mode, rate
 
-BASE = ("FTCS", "RK3", "Radau", "CN")
+BASE = ("FTCS", "RK3", "Radau", "BDF", "CN")
 ALL = (*BASE, "Rannacher")
 COST_TARGETS = (1e-3, 5e-5)
 STARTUP_TOL = 0.01  # absolute discrete L2 error after one full interval
@@ -70,11 +70,14 @@ def stability():
             state = evolve(mode(m, m - 1), dt, 1, method)
             u = state[1]
             observed = amplitude(u, m - 1)
-            theory = gain(method, z)
-            if not np.isclose(theory, observed, atol=2e-12, rtol=1e-12):
-                raise RuntimeError(
-                    f"{method} expected gain {theory} but got gain {observed}"
-                )
+            if method == "BDF":
+                theory = None
+            else:
+                theory = gain(method, z)
+                if not np.isclose(theory, observed, atol=2e-12, rtol=1e-12):
+                    raise RuntimeError(
+                        f"{method} expected gain {theory} but got gain {observed}"
+                    )
             rows.append(
                 dict(
                     method=method,
@@ -128,7 +131,7 @@ def cost():
         for name in ALL:
             for steps in (16, 32, 64, 128, 256, 512, 1024, 2048, 4096):
                 dt = end / steps
-                if gain(name, dt * rate(m, m-1)) >= 1:
+                if name != "BDF" and gain(name, dt * rate(m, m-1)) >= 1:
                     continue
                 saves = [int(steps*f) for f in fractions]
                 evolve(u, dt, steps, name, saves)  # warm up, outside timer
@@ -147,9 +150,9 @@ def cost():
                 if eligible:
                     best = min(eligible, key=lambda r: r["median_ms"])
                     winners.append(dict(target=target, method=name, eligible=len(eligible),
-                                        steps=best["steps"], error=best["max_sampled_linf"],
+                                        intervals=best["intervals"], steps=best["steps"], error=best["max_sampled_linf"],
                                         median_ms=best["median_ms"]))
                 else:
-                    winners.append(dict(target=target, method=name, eligible=0, steps=None,
+                    winners.append(dict(target=target, method=name, eligible=0, intervals=None, steps=None,
                                         error=None, median_ms=None))
     return rows, winners

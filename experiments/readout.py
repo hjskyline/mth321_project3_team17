@@ -24,7 +24,7 @@ def write_readout(
         costlines.append(f"| {t:g} | {a['total_solves']} / {b['total_solves']} | "
                          f"{a['median_ms']:.2f} / {b['median_ms']:.2f} | "
                          f"{b['worst_l2']:.4g} |")
-    baseline = [f"| {r['target']:g} | {r['method']} | {r['steps']} | {r['error']:.3g} | {r['median_ms']:.2f} |"
+    baseline = [f"| {r['target']:g} | {r['method']} | {r['intervals']} | {r['steps']} | {r['error']:.3g} | {r['median_ms']:.2f} |"
                 for r in matched_cost if r["eligible"]]
     guide = f"""# 实验结果与展示顺序
 
@@ -76,8 +76,8 @@ def write_readout(
 
 ![Matched accuracy costs](cost.png)
 
-| 最大误差目标 | 方法 | 步数 | 实测最大误差 | 中位用时 ms |
-|---:|---|---:|---:|---:|
+| 最大误差目标 | 方法 | 间隔 | 步数 | 实测最大误差 | 中位用时 ms |
+|---:|---|---:|---:|---:|---:|
 """ + "\n".join(baseline) + """
 
 [所有候选配置](cost_trials.csv) · [各方法达标配置](matched_cost.csv) · [运行环境](environment.json)

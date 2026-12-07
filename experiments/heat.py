@@ -7,7 +7,8 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.sparse import diags
 from scipy.sparse.linalg import splu
-from .ode_solvers import FixedStepTheta, rk_step, FixedStepRK3, FixedStepRadau
+from scipy.integrate._ivp import rk
+from .ode_solvers import FixedStepTheta, FixedStepRK3, FixedStepRadau, FixedStepBDF
 
 
 def grid(m):
@@ -39,7 +40,7 @@ def gain(method, z):
     if method == "Rannacher":
         return (1 + z / 2)**-2  # first full interval only
     if method == "RK3":
-        return rk_step(
+        return rk.rk_step(
             fun=lambda _t, y: -z * y,
             t=0.0,
             y=1.0,
@@ -75,7 +76,7 @@ def evolve(initial, dt, steps, method, save=(), dense=False):
         raise ValueError("expected a finite, nonempty interior profile")
     if not np.isfinite(dt) or dt <= 0 or not isinstance(steps, int) or steps < 1:
         raise ValueError("expected a positive step size and integer step count")
-    if method not in ("FTCS", "CN", "Rannacher", "RK3", "Radau"):
+    if method not in ("FTCS", "CN", "Rannacher", "RK3", "Radau", "BDF"):
         raise ValueError(method)
     wanted = set(save) | {steps}
     if any(not isinstance(i, int) or not 0 <= i <= steps for i in wanted):
@@ -104,10 +105,10 @@ def evolve(initial, dt, steps, method, save=(), dense=False):
             if method == "RK3"
             else (
                 dict(
-                    method=FixedStepRadau,
+                    method=FixedStepRadau if method == "Radau" else FixedStepBDF,
                     jac=matrix,
                 )
-                if method == "Radau"
+                if method in ("Radau", "BDF")
                 else dict(
                     method=FixedStepTheta,
                     jac=matrix,

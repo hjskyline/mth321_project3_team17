@@ -8,7 +8,7 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 from .heat import evolve, grid, rate
 from .studies import ALL, BASE, STARTUP_TOL, profile
 
-COLORS = {"FTCS": "#246490", "CN": "#a94b26", "Rannacher": "#147466", "RK3": "C4", "Radau": "C5"}
+COLORS = {"FTCS": "#246490", "CN": "#a94b26", "Rannacher": "#147466", "RK3": "C4", "Radau": "C5", "BDF": "C6"}
 
 
 def finish(fig, path):
@@ -36,7 +36,7 @@ def convergence_figure(rows, path):
     for ax, study, variable in zip(axes, ("space","time"), ("h","dt")):
         methods = BASE if study == "space" else ALL
         for name, marker, style in zip(
-            methods, ("o", "x", "s", "d"), ("-", "--", "-.", ":")
+            methods, ("o", "x", "s", "d", "*"), ("-", "--", "-.", ":", "-")
         ):
             g = [r for r in rows if r["study"]==study and r["method"]==name]
             p = g[-1]["pairwise_order"]
@@ -151,6 +151,7 @@ def pulse_figure(points, metrics, path):
         ("cn", "CN", COLORS["CN"], "o-"),
         ("damped", "Rannacher", COLORS["Rannacher"], ".-"),
         ("radau", "Radau", COLORS["Radau"], ".-"),
+        ("bdf", "BDF", COLORS["BDF"], "*-"),
     ):
         left.plot([r["x"] for r in rows],[r[key] for r in rows],style,color=color,label=label,ms=4)
     left.set(xlabel="Position along rod",ylabel="Temperature")

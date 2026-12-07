@@ -77,7 +77,7 @@ def pulse():
     observations = (1, 2, 4, 8)
     snapshots = {
         name: evolve(u, dt, max(observations), name, observations)
-        for name in ("CN", "Rannacher", "Radau")
+        for name in ("CN", "Rannacher", "Radau", "BDF")
     }
     points, diagnostics = [], []
     for step in observations:
@@ -106,6 +106,7 @@ def pulse():
                     cn=snapshots["CN"][step][i],
                     damped=snapshots["Rannacher"][step][i],
                     radau=snapshots["Radau"][step][i],
+                    bdf=snapshots["BDF"][step][i],
                 )
             )
     return points, diagnostics

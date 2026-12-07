@@ -1,12 +1,11 @@
 import numpy as np
 import scipy.integrate as itg
-from scipy.integrate._ivp.rk import RungeKutta, rk_step
-import scipy.integrate._ivp.radau as radau
+from scipy.integrate._ivp import rk, radau, bdf
 from scipy.sparse import issparse, eye_array
 from scipy.sparse.linalg import splu
 
 
-class RK21(RungeKutta):
+class RK21(rk.RungeKutta):
     order = 1
     error_estimator_order = 1
     n_stages = 1
@@ -58,7 +57,7 @@ class FixedStepODESolverMixin:
         return True, None
 
 
-class FixedStepRK(FixedStepODESolverMixin, RungeKutta):
+class FixedStepRK(FixedStepODESolverMixin, rk.RungeKutta):
     def __init__(
         self, fun, t0, y0, t_bound, num_steps=50, vectorized=False, **extraneous
     ):
@@ -79,7 +78,7 @@ class FixedStepRK(FixedStepODESolverMixin, RungeKutta):
         )
 
     def _calc_y_f_new(self, t_new, h, h_abs):
-        return rk_step(
+        return rk.rk_step(
             self.fun, self.t, self.y, self.f, h, self.A, self.B, self.C, self.K
         )
 
@@ -180,7 +179,7 @@ class FixedStepRadau(FixedStepODESolverMixin, itg.Radau):
                 LU_complex = None
 
         if not converged:
-            return False, "collocation"
+            return False, "collocation failed to converge"
 
         y_new = y + Z[-1]
         ZE = Z.T.dot(radau.E) / h
@@ -212,6 +211,130 @@ class FixedStepRadau(FixedStepODESolverMixin, itg.Radau):
         if success:
             self.sol = self._compute_dense_output()
         return success, message
+
+
+class FixedStepBDF(FixedStepODESolverMixin, itg.BDF):
+    def __init__(
+        self,
+        fun,
+        t0,
+        y0,
+        t_bound,
+        num_steps=50,
+        jac=None,
+        jac_sparsity=None,
+        vectorized=False,
+        first_step=None,
+        **extraneous,
+    ):
+        itg._ivp.common.warn_extraneous(extraneous)
+        max_step, first_step = self.init_fixed_step(t0, t_bound, num_steps)
+        super().__init__(
+            fun,
+            t0,
+            y0,
+            t_bound,
+            max_step=max_step,
+            rtol=1e-3,
+            atol=1e-6,
+            jac=jac,
+            jac_sparsity=jac_sparsity,
+            vectorized=vectorized,
+            first_step=first_step,
+        )
+
+    def _calc_y_f_new(self, t_new, h, h_abs):
+        t = self.t
+        D = self.D
+
+        atol = self.atol
+        rtol = self.rtol
+        order = self.order
+
+        alpha = self.alpha
+        gamma = self.gamma
+        error_const = self.error_const
+
+        J = self.J
+        LU = self.LU
+        current_jac = self.jac is None
+
+        y_predict = np.sum(D[: order + 1], axis=0)
+
+        scale = atol + rtol * np.abs(y_predict)
+        psi = np.dot(D[1 : order + 1].T, gamma[1 : order + 1]) / alpha[order]
+
+        converged = False
+        c = h / alpha[order]
+        while not converged:
+            if LU is None:
+                LU = self.lu(self.I - c * J)
+
+            converged, n_iter, y_new, d = bdf.solve_bdf_system(
+                self.fun,
+                t_new,
+                y_predict,
+                c,
+                psi,
+                LU,
+                self.solve_lu,
+                scale,
+                self.newton_tol,
+            )
+
+            if not converged:
+                if current_jac:
+                    break
+                J = self.jac(t_new, y_predict)
+                LU = None
+                current_jac = True
+
+        if not converged:
+            return False, "BDF system failed to converge"
+
+        scale = atol + rtol * np.abs(y_new)
+        error = error_const[order] * d
+        error_norm = bdf.norm(error / scale)
+
+        self.n_equal_steps += 1
+
+        # Update differences. The principal relation here is
+        # D^{j + 1} y_n = D^{j} y_n - D^{j} y_{n - 1}. Keep in mind that D
+        # contained difference for previous interpolating polynomial and
+        # d = D^{k + 1} y_n.
+        D[order + 2] = d - D[order + 1]
+        D[order + 1] = d
+        for i in reversed(range(order + 1)):
+            D[i] += D[i + 1]
+
+        if self.n_equal_steps < order + 1:
+            return y_new, D[1] / h
+
+        if order > 1:
+            error_m = error_const[order - 1] * D[order]
+            error_m_norm = bdf.norm(error_m / scale)
+        else:
+            error_m_norm = np.inf
+
+        if order < bdf.MAX_ORDER:
+            error_p = error_const[order + 1] * D[order + 2]
+            error_p_norm = bdf.norm(error_p / scale)
+        else:
+            error_p_norm = np.inf
+
+        error_norms = np.array([error_m_norm, error_norm, error_p_norm])
+        with np.errstate(divide="ignore"):
+            factors = error_norms ** (-1 / np.arange(order, order + 3))
+
+        delta_order = np.argmax(factors) - 1
+        order += delta_order
+        self.order = order
+
+        bdf.change_D(D, order, 1.0)
+        self.n_equal_steps = 0
+        self.LU = None
+
+        return y_new, D[1] / h
 
 
 class FixedStepTheta(FixedStepRK1):
