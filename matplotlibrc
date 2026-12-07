@@ -1,0 +1,38 @@
+# Set black background default line colors to white.
+
+lines.color: white
+lines.markerfacecolor: none
+patch.edgecolor: white
+
+font.size: 12
+text.color: white
+
+axes.titlesize: 14
+axes.labelsize: 12
+axes.spines.top: False
+axes.spines.right: False
+axes.facecolor: none
+axes.edgecolor: white
+axes.labelcolor: white
+axes.prop_cycle: cycler('color', ['8dd3c7', 'feffb3', 'bfbbd9', 'fa8174', '81b1d2', 'fdb462', 'b3de69', 'bc82bd', 'ccebc4', 'ffed6f'])
+
+xtick.color: white
+ytick.color: white
+
+grid.color: white
+grid.alpha: 0.22
+
+legend.frameon: False
+
+figure.titlesize: x-large
+figure.titleweight: bold
+figure.facecolor: none
+figure.edgecolor: none
+figure.dpi: 150
+
+### Boxplots
+boxplot.boxprops.color: white
+boxplot.capprops.color: white
+boxplot.flierprops.color: white
+boxplot.flierprops.markeredgecolor: white
+boxplot.whiskerprops.color: white
