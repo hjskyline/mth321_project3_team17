@@ -46,15 +46,20 @@ ANALYSIS_SPEC = {
 }
 
 
-def main(substr=None):
+def main(substr: str = None):
     DEST.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=DEST) as tmp:
         tmp = Path(tmp)
+        if substr is not None:
+            want_matched = True
+            if substr.startswith("^"):
+                want_matched = False
+                substr = substr[1:]
         for k, analyzer in ANALYSIS_SPEC.items():
             if substr is not None:
-                if (isinstance(k, str) and substr not in k) or (
+                if ((isinstance(k, str) and substr not in k) or (
                     isinstance(k, tuple) and not any(substr in n for n in k)
-                ):
+                )) == want_matched:
                     continue
             print("running", k, "study...")
             data = analyzer()
