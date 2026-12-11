@@ -1,4 +1,5 @@
 results/
+*.blend*
 .venv/
 __pycache__/
 .DS_Store
