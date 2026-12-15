@@ -26,12 +26,19 @@ ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "results"
 OUT.mkdir(parents=True, exist_ok=True)
 
+plt.rcdefaults()
 plt.rcParams.update({
     "font.size": 11,
     "axes.titlesize": 12.5,
     "axes.labelsize": 11,
     "axes.spines.top": False,
     "axes.spines.right": False,
+    "axes.edgecolor": "#334155",
+    "axes.labelcolor": "#0F172A",
+    "text.color": "#0F172A",
+    "xtick.color": "#334155",
+    "ytick.color": "#334155",
+    "grid.color": "#94A3B8",
     "legend.frameon": False,
     "figure.facecolor": "white",
     "axes.facecolor": "white",
