@@ -1,4 +1,5 @@
 results/
+report/
 *.blend*
 .venv/
 __pycache__/
