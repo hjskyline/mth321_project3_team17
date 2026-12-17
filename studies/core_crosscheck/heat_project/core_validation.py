@@ -5,6 +5,7 @@ import ast
 from functools import partial
 from pathlib import Path
 import runpy
+import sys
 
 import numpy as np
 
@@ -45,6 +46,18 @@ def _compare(label, actual, expected, final_time):
 
 
 def validate(directory, *, heat_scaffold=None):
+    directory = Path(directory).resolve()
+    original_path = sys.path.copy()
+    try:
+        # The downloaded drivers import convergence_tools as a sibling module.
+        if str(directory) not in sys.path:
+            sys.path.insert(0, str(directory))
+        _validate_scaffolds(directory, heat_scaffold)
+    finally:
+        sys.path[:] = original_path
+
+
+def _validate_scaffolds(directory, heat_scaffold):
     heat_path = heat_scaffold or directory / "heat_equation_skeleton.py"
     wave_path = directory / "hyperbolic_skeleton.py"
     heat_sources = runpy.run_path(str(heat_path))

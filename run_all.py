@@ -1,8 +1,7 @@
 """Unified single-command runner for Team 17 — MTH321 Project 3 (Heat Equation IBVP).
 
-Runs all four team study modules, executes every unit test suite, regenerates all 19
-report figures into `figures/fig01_*.png` .. `figures/fig19_*.png`, and verifies OLS
-convergence slopes and step-1 time-discrete evolution residuals.
+Runs all four team study modules, executes every unit test suite, regenerates 19
+experimental figures, stages the Figure B.1 schematic and verifies report metrics.
 
 Usage:
     python3 run_all.py
@@ -61,7 +60,7 @@ def main() -> None:
 
     # 2. Independent dual-code CORE scaffold cross-check & Week 10-12 tests
     run_step(
-        "2/5 Independent CORE scaffold cross-validation & Week 10-12 checks",
+        "2/5 Independent solver tests & Week 10-12 checks",
         [py, "run_all.py"],
         STUDIES / "core_crosscheck",
     )
@@ -96,14 +95,18 @@ def main() -> None:
     if missing:
         raise RuntimeError(f"Missing regenerated figures: {missing}")
 
+    # Figure B.1 is a static 3D schematic asset. Preserve the original PNG verbatim.
+    schematic = STUDIES / "higher_order_ops" / "assets" / "fig20_laplacian_19pt.png"
+    shutil.copy2(schematic, FIG_OUT / schematic.name)
+
     run_step(
-        "5/5 Independent OLS log-log slope +/- SE & step-1 evolution residual check",
+        "5/5 Verify convergence, step-1 evolution residuals and controller pass counts",
         [py, "verify_report_metrics.py"],
         ROOT,
     )
 
     print(
-        f"\nALL DONE: Regenerated and verified all {len(FIGURE_MAP)} report figures "
+        f"\nALL DONE: Regenerated {len(FIGURE_MAP)} experimental figures and staged Figure B.1 "
         f"in {FIG_OUT} with zero failures.",
         flush=True,
     )

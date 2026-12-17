@@ -250,7 +250,7 @@ def build_slide9_figure():
     ax1.plot(z_grid[mask_rk3], g_rk3[mask_rk3], color=COLORS["RK3"], lw=2.2, label="RK3 ($z \\leq 2.51$)")
     ax1.plot(z_grid, g_cn, color=COLORS["CN"], lw=2.2, label="CN ($g \\to -1$)")
     ax1.plot(z_grid, g_ran, color=COLORS["Rannacher"], lw=2.2, label="Rannacher ($O(z^{-2})$)")
-    ax1.plot(z_grid, g_radau, color=COLORS["Radau"], lw=2.4, label="Radau IIA ($O(z^{-3})$)")
+    ax1.plot(z_grid, g_radau, color=COLORS["Radau"], lw=2.4, label="Radau IIA (L-stable, $g \\sim 3/z$)")
     ax1.plot(z_grid, g_bdf, color=COLORS["BDF"], lw=2.0, ls="-.", label="BDF1 ($O(z^{-1})$)")
 
     ax1.set_xlim(0, 12)
